@@ -1,5 +1,6 @@
 // palette-logic.js: the command palette's decisions. What can be done from it, and which results a query brings
 // up, in what order. Pure: no page, no Firebase. Unit tests: node --test tests/palette.test.js
+import { searchNotes } from './habit-history.js?v=1';
 
 // Lower case, accents removed, punctuation to spaces: "Café" and "cafe" match.
 export const fold = text => String(text == null ? '' : text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -57,4 +58,49 @@ export function buildCommands(ctx = {}) {
     ...habits.filter(canComplete).map(h => ({ id: 'done:' + h.id, group: 'Complete today', title: name(h), sub: 'Mark as done', keywords: 'complete done tick check' })),
     ...habits.map(h => ({ id: 'open:' + h.id, group: 'Habits', title: name(h), sub: 'Open its page' })),
   ];
+}
+
+// ── Search across habits and notes ─────────────────────────
+// What a query finds beyond names: habits by their cue or category, and notes by their text. A note comes back as
+// an excerpt cut around the first match, with the matching pieces flagged (parts always join into the title), and
+// says which habit and day it belongs to. Needs at least two characters; archived habits are left out.
+export const CONTENT_MAX = 20, EXCERPT = 110;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const sayDay = day => { const [y, m, d] = day.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+function excerpt(parts) {
+  const full = parts.map(p => p.text).join('');
+  if (full.length <= EXCERPT + 10) return parts;
+  let hitAt = 0, seen = 0;
+  for (const p of parts) { if (p.hit) { hitAt = seen; break; } seen += p.text.length; }
+  const start = Math.max(0, hitAt - 30), end = Math.min(full.length, start + EXCERPT);
+  const out = [];
+  let pos = 0;
+  for (const p of parts) {
+    const a = Math.max(start, pos), b = Math.min(end, pos + p.text.length);
+    if (b > a) out.push({ text: p.text.slice(a - pos, b - pos), hit: p.hit });
+    pos += p.text.length;
+  }
+  if (start > 0) out.unshift({ text: '…', hit: false });
+  if (end < full.length) out.push({ text: '…', hit: false });
+  return out;
+}
+export function searchContent(habits, query, catLabel = k => k) {
+  const words = fold(query).split(' ').filter(Boolean);
+  if (words.join('').length < 2) return [];
+  const list = (Array.isArray(habits) ? habits : []).filter(h => h && typeof h === 'object' && !h.archivedAt);
+  const has = text => { const t = fold(text); return !!t && words.every(w => t.includes(w)); };
+  const name = h => String(h.name == null || h.name === '' ? 'Habit' : h.name);
+  const found = [], notes = [];
+  for (const h of list) {
+    if (!has(name(h))) {                                             // found by name is already offered as "open"
+      if (typeof h.cue === 'string' && has(h.cue)) found.push({ id: 'open:' + h.id, group: 'Habits', title: name(h), sub: 'Cue: ' + h.cue });
+      else if (has(catLabel(h.category) || '')) found.push({ id: 'open:' + h.id, group: 'Habits', title: name(h), sub: String(catLabel(h.category)) });
+    }
+    for (const n of searchNotes(h.journals, query)) {
+      const parts = excerpt(n.parts);
+      notes.push({ id: `note:${h.id}:${n.date}`, group: 'Notes', title: parts.map(p => p.text).join(''), parts, sub: `${name(h)} · ${sayDay(n.day)}`, when: new Date(n.date).getTime() });
+    }
+  }
+  notes.sort((a, b) => b.when - a.when);
+  return [...found, ...notes.slice(0, CONTENT_MAX).map(({ when, ...rest }) => rest)];
 }

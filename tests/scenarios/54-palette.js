@@ -75,4 +75,23 @@ module.exports = (scenario, c) => {
     check('the search button does not push the first habit down', await ev(`document.getElementById('palette-open').getBoundingClientRect().height <= 56`));
     noExceptions();
   });
+  // ── 75: search across habits and notes ───────────────────
+  scenario('search: notes and cues are found from the same box, and open where they live', async () => {
+    await boot({ seed: seed(three()), mobile: false }); await rows();
+    await openPalette(); await typeIn('knee');
+    const found = await options();
+    check('a note is found by a word in it', found.length === 1 && found[0].startsWith('note:a:'), found.join(' '));
+    check('under a Notes heading, with the habit and the date beside it', /Notes/.test(await text('#palette-list .palette-group')) && /Read 10 pages/.test(await text('#palette-list .palette-sub')), await text('#palette-list'));
+    check('the matching word is marked, and the note is shown as text', (await ev(`[...document.querySelectorAll('#palette-list mark')].map(m => m.textContent).join()`)) === 'knee' && /My knee felt fine/.test(await text('#palette-list .palette-title')));
+    await key('Enter', { code: 'Enter', vk: 13, text: '\r' }); await sleep(900);
+    check('choosing it opens that habit\'s page', (await ev(`location.hash`)) === '#habit/a');
+    check('with its notes searched for the same word, so the note is on screen', (await ev(`document.getElementById('notes-search').value`)) === 'knee' && await ev(`(() => { const n = document.querySelector('#details-journal-list .journal-entry'); if (!n) return false; const r = n.getBoundingClientRect(); return /knee/.test(n.textContent) && r.top >= 0 && r.bottom <= innerHeight; })()`));
+    await openPalette(); await typeIn('after work');
+    check('a habit is found by its cue', (await options()).join() === 'open:b' && /Cue: After work/.test(await text('#palette-list .palette-sub')), (await options()).join(' '));
+    await key('Escape', { code: 'Escape', vk: 27 });
+    await openPalette(); await typeIn('k');
+    check('one letter does not search notes (too many would match)', !(await options()).some(i => i.startsWith('note:')));
+    check('nothing typed into the box ever reaches analytics', !(await ev(`JSON.stringify(window.__mockEvents || [])`)).includes('knee'));
+    noExceptions();
+  });
 };

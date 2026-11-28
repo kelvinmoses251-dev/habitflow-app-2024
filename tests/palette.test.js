@@ -62,3 +62,49 @@ test('buildCommands: places, actions, and each habit to open; open habits can be
   assert.ok(cmds.every(c => typeof c.title === 'string' && c.title && typeof c.group === 'string'));
   assert.deepEqual(buildCommands({}).filter(c => c.group === 'Habits'), []);
 });
+
+// ── Search across habits and notes ─────────────────────────
+const note = (iso, text) => ({ date: iso, text });
+test('searchContent: notes are found by their text, newest first, with the match marked and the habit named', async () => {
+  const { searchContent } = await load();
+  const habits = [
+    H('a', 'Run', { journals: [note('2026-11-20T08:00:00', 'My knee felt fine after the long run.'), note('2026-10-02T08:00:00', 'Knee sore. Short day.')] }),
+    H('b', 'Read', { journals: [note('2026-11-22T21:00:00', 'Finished the chapter on knees and hips.')] }),
+  ];
+  const out = searchContent(habits, 'KNEE');
+  assert.deepEqual(out.map(r => [r.id, r.group, r.sub]), [
+    ['note:b:2026-11-22T21:00:00', 'Notes', 'Read · 22 Nov 2026'],
+    ['note:a:2026-11-20T08:00:00', 'Notes', 'Run · 20 Nov 2026'],
+    ['note:a:2026-10-02T08:00:00', 'Notes', 'Run · 2 Oct 2026'],
+  ]);
+  assert.deepEqual(out[1].parts, [{ text: 'My ', hit: false }, { text: 'knee', hit: true }, { text: ' felt fine after the long run.', hit: false }]);
+  assert.equal(out[1].title, 'My knee felt fine after the long run.');
+});
+
+test('searchContent: every word must be in the note; accents are ignored; a long note is cut around the match', async () => {
+  const { searchContent } = await load();
+  const long = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor. The café was closed so I walked the long way home and it took an hour. ' + 'More text follows here. '.repeat(10);
+  const habits = [H('a', 'Walk', { journals: [note('2026-11-20T08:00:00', long), note('2026-11-19T08:00:00', 'Short walk, no cafe.')] })];
+  assert.deepEqual(searchContent(habits, 'cafe closed').map(r => r.id), ['note:a:2026-11-20T08:00:00']);
+  const r = searchContent(habits, 'cafe')[0];
+  assert.ok(r.title.length <= 130 && r.title.startsWith('…') && r.title.endsWith('…'), r.title);
+  assert.deepEqual(r.parts.filter(p => p.hit).map(p => p.text), ['café']);
+  assert.equal(r.parts.map(p => p.text).join(''), r.title);
+});
+
+test('searchContent: a habit is also found by its cue or category, without repeating one found by name', async () => {
+  const { searchContent } = await load();
+  const habits = [H('a', 'Run', { cue: 'After work, before dinner', category: 'fitness' }), H('b', 'After work walk'), H('c', 'Old', { cue: 'After work', archivedAt: 1 })];
+  assert.deepEqual(searchContent(habits, 'after work', k => ({ fitness: 'Fitness', health: 'Health' })[k]).map(r => [r.id, r.group, r.sub]), [['open:a', 'Habits', 'Cue: After work, before dinner']]);
+  assert.deepEqual(searchContent(habits, 'fitness', k => ({ fitness: 'Fitness', health: 'Health' })[k]).map(r => [r.id, r.sub]), [['open:a', 'Fitness']]);
+});
+
+test('searchContent: too little typed, nothing to search, junk and archived habits give nothing; results are capped', async () => {
+  const { searchContent } = await load();
+  assert.deepEqual(searchContent([H('a', 'Run', { journals: [note('2026-11-20T08:00:00', 'knee')] })], 'k'), []);
+  assert.deepEqual(searchContent([], 'knee'), []);
+  assert.deepEqual(searchContent(null, 'knee'), []);
+  assert.deepEqual(searchContent([null, H('x', 'Gone', { archivedAt: 1, journals: [note('2026-11-20T08:00:00', 'knee')] }), H('y', 'Odd', { journals: 'no' })], 'knee'), []);
+  const many = [H('a', 'Run', { journals: Array.from({ length: 80 }, (_, i) => note(new Date(Date.UTC(2026, 0, 1 + i)).toISOString(), 'knee day ' + i)) })];
+  assert.equal(searchContent(many, 'knee').length, 20);
+});

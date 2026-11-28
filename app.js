@@ -2816,10 +2816,21 @@ document.getElementById('topnav-new')?.addEventListener('click', quickAddHabit);
 // This is where each command is carried out.
 let paletteMods = null;
 const canCompleteNow = h => { const t = todayStr(); return !h.archivedAt && !rules.isPausedOn(h, t) && rules.isDueOn(h, t) && rules.isOpenOn(h, t) && !rules.targetOf(h); };
-function runCommand(id) {
+function runCommand(id, typed = '') {
   const [kind, arg] = [id.slice(0, id.indexOf(':') < 0 ? id.length : id.indexOf(':')), id.indexOf(':') < 0 ? '' : id.slice(id.indexOf(':') + 1)];
   if (kind === 'go') location.hash = '#' + arg;
   else if (kind === 'open') openHabitPage(arg);
+  else if (kind === 'note') {                                        // open the habit, with its notes searched for what was typed
+    const habitId = arg.slice(0, arg.indexOf(':'));
+    openHabitPage(habitId);
+    setTimeout(() => {
+      const box = document.getElementById('notes-search');
+      if (!box || currentDetailsHabitId !== habitId) return;
+      box.value = typed.trim();
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      setTimeout(() => document.getElementById('hp-notes')?.scrollIntoView({ block: 'start' }), 200);
+    }, 250);
+  }
   else if (kind === 'done') {                                        // through the row's own checkbox, so every rule and effect applies
     viewDay = null;
     location.hash = '#home';
@@ -2843,7 +2854,7 @@ async function openCommandPalette() {
   }
   const [logic, ui] = paletteMods;
   ui.openPalette({
-    items: query => logic.rank(query, logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow })),
+    items: query => [...logic.rank(query, logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow })), ...logic.searchContent(allHabits, query, key => (CATS[key] || CATS.health).label)],
     run: runCommand,
   });
   track('palette_opened');

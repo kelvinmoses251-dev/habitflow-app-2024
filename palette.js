@@ -46,8 +46,9 @@ export function closePalette() { $('palette').classList.add('hidden'); }
 function choose(i) {
   const it = shown[i];
   if (!it) return;
+  const typed = $('palette-input').value;
   closePalette();
-  ctx.run(it.id, it);
+  ctx.run(it.id, typed);
 }
 
 export function openPalette(context) {

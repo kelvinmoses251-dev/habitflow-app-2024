@@ -538,6 +538,27 @@ html.dialog-open { overflow: hidden; }
   .how-n { grid-row: auto; margin-bottom: var(--sp-2); }
 }
 
+/* The command palette: a search box over a list of results */
+.palette-modal { align-items: flex-start; }
+.palette.dialog { width: min(100%, 36rem); padding: 0; display: flex; flex-direction: column; max-height: min(34rem, 82vh); margin-top: 10vh; overflow: hidden; }
+.palette-top { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); }
+.palette-ic { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.palette-input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-md); color: var(--text); background: none; border: 0; outline: none; }
+.palette-list { list-style: none; margin: 0; padding: var(--sp-2); overflow-y: auto; flex: 1; }
+.palette-group { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.palette-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 44px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); cursor: pointer; }
+.palette-item[aria-selected="true"] { background: var(--primary-soft); }
+.palette-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.palette-title mark { background: var(--warning-soft); color: inherit; border-radius: var(--r-sm); padding: 0 1px; }
+.palette-sub { flex: none; max-width: 45%; font-size: var(--fs-xs); color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-empty { padding: var(--sp-6) var(--sp-5); color: var(--text-2); }
+.palette-empty[hidden] { display: none; }
+.palette-foot { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--border); font-size: var(--fs-xs); color: var(--muted); }
+.palette-foot kbd { font: inherit; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); margin-left: var(--sp-2); }
+.palette-foot kbd:first-child { margin-left: 0; }
+.palette .sheet-handle { margin-top: var(--sp-2); }
+@media (pointer: coarse), (max-width: 640px) { .palette-foot { display: none; } .palette.dialog { margin-top: 0; } }
+
 /* The install guide */
 .install-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .install-note { color: var(--text-2); line-height: 1.55; }

@@ -1060,7 +1060,7 @@ function initRouter() {
 
 // ── Escape closes the top-most dialog (keyboard users were trapped in modals) ──
 const ESC_CLOSERS = [   // ordered top of the stack first
-  ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
+  ['palette', 'palette-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
   ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
@@ -2809,6 +2809,53 @@ function quickAddHabit() {
   setTimeout(open, 60);                         // the page is hidden until the route change lands, and hidden fields cannot take focus
 }
 document.getElementById('topnav-new')?.addEventListener('click', quickAddHabit);
+
+// ── The command palette ───────────────────────────────────
+// Ctrl or Cmd + K (or the search button in the top bar) opens one box that goes anywhere and does anything.
+// palette-logic.js decides what is offered and in what order, palette.js draws it; both load on first use.
+// This is where each command is carried out.
+let paletteMods = null;
+const canCompleteNow = h => { const t = todayStr(); return !h.archivedAt && !rules.isPausedOn(h, t) && rules.isDueOn(h, t) && rules.isOpenOn(h, t) && !rules.targetOf(h); };
+function runCommand(id) {
+  const [kind, arg] = [id.slice(0, id.indexOf(':') < 0 ? id.length : id.indexOf(':')), id.indexOf(':') < 0 ? '' : id.slice(id.indexOf(':') + 1)];
+  if (kind === 'go') location.hash = '#' + arg;
+  else if (kind === 'open') openHabitPage(arg);
+  else if (kind === 'done') {                                        // through the row's own checkbox, so every rule and effect applies
+    viewDay = null;
+    location.hash = '#home';
+    setTimeout(() => { renderHabits(); const box = document.querySelector(`#page-home .habit-check[data-id="${CSS.escape(arg)}"]`); if (box && !box.checked) box.click(); }, 80);
+  }
+  else if (id === 'new') quickAddHabit();
+  else if (id === 'ideas') openLibrary();
+  else if (id === 'review') { location.hash = '#stats'; setTimeout(openReview, 120); }
+  else if (id === 'theme') { const t = document.getElementById('dark-mode-toggle'); if (t) t.click(); }
+  else if (id === 'export') openExportConfirmModal();
+  else if (id === 'install') openInstall();
+  else if (id === 'whats-new') location.href = '/whats-new.html';
+  else if (id === 'signout') document.getElementById('logout-btn').click();
+  track('palette_command', { kind: kind || id });
+}
+async function openCommandPalette() {
+  if (!currentUser || document.getElementById('app').classList.contains('hidden')) return;
+  if (!paletteMods) {
+    try { paletteMods = await Promise.all([import('./palette-logic.js?v=1'), import('./palette.js?v=1')]); }
+    catch (_) { toast('Could not open search. Check your connection and try again.', 'error'); return; }
+  }
+  const [logic, ui] = paletteMods;
+  ui.openPalette({
+    items: query => logic.rank(query, logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow })),
+    run: runCommand,
+  });
+  track('palette_opened');
+}
+document.getElementById('palette-open')?.addEventListener('click', openCommandPalette);
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'k' && e.key !== 'K') || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  if (document.getElementById('app')?.classList.contains('hidden')) return;
+  e.preventDefault();                                                // the browser's own Ctrl+K (address bar search) gives way
+  if (!document.getElementById('palette').classList.contains('hidden')) return;
+  openCommandPalette();
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'n' && e.key !== 'N') return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;

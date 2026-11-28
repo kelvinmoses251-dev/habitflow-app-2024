@@ -68,7 +68,7 @@
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
-  <link rel="stylesheet" href="style.css?v=69" />
+  <link rel="stylesheet" href="style.css?v=70" />
 </head>
 <body>
 
@@ -110,6 +110,7 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
     <symbol id="i-ios-share" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></symbol>
     <symbol id="i-plus-square" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20.5" y1="20.5" x2="16.2" y2="16.2"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
     <symbol id="i-bar-chart" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
@@ -472,6 +473,7 @@
     </nav>
     <div class="topnav-right">
       <button type="button" id="topnav-new" class="btn-primary topnav-new" aria-label="New habit (press N)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New habit</span><kbd aria-hidden="true">N</kbd></button>
+      <button type="button" id="palette-open" class="btn-icon" aria-label="Search and commands (Ctrl+K)" title="Search and commands"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" id="help-btn" class="btn-icon help-btn" aria-label="Take the guided tour" title="Guided tour"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
       <div class="avatar-wrap">
         <img id="nav-avatar" class="avatar hidden" src="" alt="You" />
@@ -1264,6 +1266,21 @@
   </div>
 </div>
 
+<!-- The command palette (Ctrl or Cmd + K, or the search button): go anywhere, do anything, find a habit or a note -->
+<div id="palette" class="modal palette-modal hidden" role="dialog" aria-modal="true" aria-label="Search and commands">
+  <div class="dialog palette">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <div class="palette-top">
+      <svg class="icon palette-ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="palette-input" class="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-label="Search habits, notes and actions" placeholder="Search habits, notes and actions" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      <button id="palette-close" data-dismiss class="btn-icon" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results"></ul>
+    <p id="palette-empty" class="palette-empty" role="status" hidden>Nothing matches. Try fewer letters.</p>
+    <p class="palette-foot" aria-hidden="true"><kbd>Up</kbd><kbd>Down</kbd> to move <kbd>Enter</kbd> to choose <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+
 <!-- Installing Habitly: the right steps for the device (onboarding.js decides which) -->
 <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-title">
   <div class="dialog">
@@ -1388,6 +1405,6 @@
 
 <script type="module" src="landing-demo.js?v=9"></script>
 <script type="module" src="landing.js?v=1"></script>
-<script type="module" src="app.js?v=71"></script>
+<script type="module" src="app.js?v=72"></script>
 </body>
 </html>

@@ -559,6 +559,18 @@ html.dialog-open { overflow: hidden; }
 .palette .sheet-handle { margin-top: var(--sp-2); }
 @media (pointer: coarse), (max-width: 640px) { .palette-foot { display: none; } .palette.dialog { margin-top: 0; } }
 
+/* The list of keyboard shortcuts */
+.sc-list { display: grid; gap: var(--sp-5); }
+.sc-group h3 { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--sp-1); }
+.sc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 36px; padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
+.sc-does { color: var(--text-2); }
+.sc-keys { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+.sc-keys kbd { min-width: 1.75rem; padding: 2px 7px; font: inherit; font-size: var(--fs-sm); font-weight: 500; text-align: center; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--r-sm); }
+.sc-then { font-size: var(--fs-xs); color: var(--muted); }
+.shortcuts-open { font: inherit; color: var(--primary-ink); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+@media (pointer: coarse) { .shortcuts-open { display: none; } }
+@media (min-width: 700px) { .sc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* The install guide */
 .install-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .install-note { color: var(--text-2); line-height: 1.55; }

@@ -64,6 +64,7 @@
   <link rel="modulepreload" href="stats-review.js?v=1" />
   <link rel="modulepreload" href="stats-export.js?v=1" />
   <link rel="modulepreload" href="onboarding.js?v=1" />
+  <link rel="modulepreload" href="shortcuts.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
@@ -959,7 +960,7 @@
         </div>
 
         <button id="logout-btn" class="btn-secondary btn-full" type="button">Sign out</button>
-        <p class="profile-legal"><a href="/whats-new.html">What's new</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a></p>
+        <p class="profile-legal"><button type="button" id="shortcuts-open" class="shortcuts-open">Keyboard shortcuts</button><a href="/whats-new.html">What's new</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a></p>
         <p class="app-ver">Habitly v1.1</p>
       </div>
     </section>
@@ -1278,6 +1279,18 @@
     <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results"></ul>
     <p id="palette-empty" class="palette-empty" role="status" hidden>Nothing matches. Try fewer letters.</p>
     <p class="palette-foot" aria-hidden="true"><kbd>Up</kbd><kbd>Down</kbd> to move <kbd>Enter</kbd> to choose <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+
+<!-- Keyboard shortcuts ("?"): the list is written from shortcuts.js, the same table the keys are read from -->
+<div id="shortcuts-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+  <div class="dialog dialog-scroll">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="shortcuts-title">Keyboard shortcuts</h2>
+    <div id="shortcuts-list" class="sc-list"></div>
+    <div class="dialog-actions">
+      <button id="shortcuts-close" data-dismiss class="btn-secondary" type="button">Close</button>
+    </div>
   </div>
 </div>
 

@@ -25,6 +25,7 @@ import { habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNo
 import * as habitPage from "./habit-page.js?v=1";
 import { longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records } from "./stats.js?v=1";
 import * as statsPage from "./stats-page.js?v=1";
+import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
 import { toCsv, reportModel } from "./stats-export.js?v=1";
 import { weekReview, focusChoices, focusProgress, withReview, story, suggestions } from "./stats-review.js?v=1";
@@ -1060,7 +1061,7 @@ function initRouter() {
 
 // ── Escape closes the top-most dialog (keyboard users were trapped in modals) ──
 const ESC_CLOSERS = [   // ordered top of the stack first
-  ['palette', 'palette-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
+  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
   ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
@@ -2842,6 +2843,7 @@ function runCommand(id, typed = '') {
   else if (id === 'theme') { const t = document.getElementById('dark-mode-toggle'); if (t) t.click(); }
   else if (id === 'export') openExportConfirmModal();
   else if (id === 'install') openInstall();
+  else if (id === 'shortcuts') openShortcuts();
   else if (id === 'whats-new') location.href = '/whats-new.html';
   else if (id === 'signout') document.getElementById('logout-btn').click();
   track('palette_command', { kind: kind || id });
@@ -2867,16 +2869,49 @@ document.addEventListener('keydown', e => {
   if (!document.getElementById('palette').classList.contains('hidden')) return;
   openCommandPalette();
 });
+// ── Keyboard shortcuts ────────────────────────────────────
+// shortcuts.js holds the table (it also writes the cheat sheet) and turns key presses into action names; here
+// each action is carried out. Keys are left alone while typing, while any dialog is open, and with Ctrl, Cmd or
+// Alt held. Every one has a pointer equivalent on screen.
+const shortcutKeys = createKeys();
+const isTyping = el => !!el && ((el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+const somethingOpen = () => !!document.querySelector('.modal:not(.hidden), #coach, .all-done-overlay:not(.hidden), #focus-view:not(.hidden)');
+function openShortcuts() {
+  const groups = [...new Set(SHORTCUTS.map(s => s.group))];
+  document.getElementById('shortcuts-list').innerHTML = groups.map(g => `<section class="sc-group"><h3>${escHtml(g)}</h3>${SHORTCUTS.filter(s => s.group === g).map(s =>
+    `<div class="sc-row"><span class="sc-does">${escHtml(s.does)}</span><span class="sc-keys">${s.keys.map(k => `<kbd>${escHtml(k)}</kbd>`).join(s.keys[0] === 'G' ? '<span class="sc-then">then</span>' : '')}</span></div>`).join('')}</section>`).join('');
+  document.getElementById('shortcuts-modal').classList.remove('hidden');
+  track('shortcuts_opened');
+}
+function focusHabitRow(by) {
+  if (!document.getElementById('page-home').classList.contains('active')) return;
+  const boxes = [...document.querySelectorAll('#page-home .habit-item .habit-check')].filter(b => b.getClientRects().length);
+  if (!boxes.length) return;
+  const at = boxes.indexOf(document.activeElement.closest?.('.habit-item')?.querySelector('.habit-check'));
+  const to = at < 0 ? (by > 0 ? 0 : boxes.length - 1) : Math.max(0, Math.min(boxes.length - 1, at + by));
+  boxes[to].focus();
+  boxes[to].closest('.habit-item').scrollIntoView({ block: 'nearest' });
+}
 document.addEventListener('keydown', e => {
-  if (e.key !== 'n' && e.key !== 'N') return;
-  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
-  const el = document.activeElement, tag = el && el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el && el.isContentEditable)) return;
-  if (document.getElementById('app')?.classList.contains('hidden')) return;
-  if (document.querySelector('.modal:not(.hidden), #coach, .all-done-overlay:not(.hidden)')) return;
+  if (e.defaultPrevented || e.repeat || !currentUser || document.getElementById('app')?.classList.contains('hidden')) return;
+  const action = shortcutKeys.feed({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, typing: isTyping(document.activeElement), dialog: somethingOpen() });
+  if (!action) return;
+  if (action === 'edit') {
+    const row = document.activeElement.closest?.('#page-home .habit-item'), h = row && allHabits.find(x => x.id === row.dataset.id);
+    if (!h) return;
+    e.preventDefault(); openHabitSheet(h); return;
+  }
   e.preventDefault();
-  quickAddHabit();
+  if (action === 'help') openShortcuts();
+  else if (action === 'palette') openCommandPalette();
+  else if (action === 'new') quickAddHabit();
+  else if (action === 'next') focusHabitRow(1);
+  else if (action === 'prev') focusHabitRow(-1);
+  else if (action.startsWith('go:')) location.hash = '#' + action.slice(3);
+  track('shortcut_used', { action });
 });
+document.getElementById('shortcuts-open')?.addEventListener('click', openShortcuts);
+document.getElementById('shortcuts-close')?.addEventListener('click', () => document.getElementById('shortcuts-modal').classList.add('hidden'));
 
 document.getElementById('habit-form').addEventListener('submit', async e => {
   e.preventDefault();

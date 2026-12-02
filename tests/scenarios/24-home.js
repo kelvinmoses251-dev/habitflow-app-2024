@@ -163,7 +163,7 @@ module.exports = (scenario, c) => {
     await waitFor(`!!document.querySelector('#habits-week .habit-item')`); await sleep(300);
     check('weekly habits only: Today explains itself instead of sitting empty', /no daily habits/i.test(await ev(`document.getElementById('page-home').innerText`)) && !(await visible('#empty-state')));
     await boot({ seed: seed(mixed()), mobile: false }); await rows(); await sleep(300);
-    check('desktop: the sections sit in the list column beside the summary', /* geometry */await ev(`(() => { const w = document.getElementById('week-card').getBoundingClientRect(), s = document.getElementById('summary').getBoundingClientRect(), t = document.getElementById('habits').getBoundingClientRect(); return Math.abs(w.left - t.left) < 40 && w.right <= s.left; })()`));
+    check('wide desktop: the sections stand in their own column, between the list and the summary', /* geometry */await ev(`(() => { const w = document.getElementById('week-card').getBoundingClientRect(), s = document.getElementById('summary').getBoundingClientRect(), t = document.getElementById('habits').getBoundingClientRect(); return w.left >= t.right && w.right <= s.left; })()`));
     noExceptions();
   });
 

@@ -76,7 +76,10 @@ function check(name, cond, detail) {
     proc = spawn(BROWSER, ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${profile}`,
       '--no-first-run', '--disable-gpu', '--disable-extensions', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
     for (let i = 0; i < 80; i++) {
-      try { const t = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json`)).json(); if (t.some(x => x.type === 'page')) { targets = t; break; } } catch (_) {}
+      for (const host of ['127.0.0.1', '[::1]']) {     // the browser sometimes listens on the IPv6 loopback only
+        try { const t = await (await fetch(`http://${host}:${DEBUG_PORT}/json`)).json(); if (t.some(x => x.type === 'page')) { targets = t; break; } } catch (_) {}
+      }
+      if (targets) break;
       await sleep(250);
     }
     if (!targets) { console.error(`Browser did not start (attempt ${attempt} of 3).`); killBrowser(); await sleep(2000); }

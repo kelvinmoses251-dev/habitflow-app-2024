@@ -30,7 +30,7 @@ module.exports = (scenario, c) => {
     await ready(); await sleep(500);
     const sum = await rect('.summary'), list = await rect('#habits');
     check('summary sits to the right of the list', sum.l >= list.r, JSON.stringify({ sum, list }));
-    check('the summary starts at the top of the page content', sum.t > 56 && sum.t < 140, sum.t);
+    check('the summary starts at the top of the page content', sum.t >= 16 && sum.t < 140, sum.t);   // from 1280px there is no top bar above it: the bar is a sidebar
     check('summary is pinned while the list scrolls', (await ev(`getComputedStyle(document.querySelector('.summary')).position`)) === 'sticky');
     check('the list gets the wider column', list.w > sum.w * 1.4, `${list.w} vs ${sum.w}`);
     await viewport(900, 900); await sleep(300);

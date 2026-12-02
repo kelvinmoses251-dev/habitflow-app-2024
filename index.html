@@ -477,9 +477,9 @@
     <div class="topnav-right">
       <button type="button" id="topnav-new" class="btn-primary topnav-new" aria-label="New habit (press N)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New habit</span><kbd aria-hidden="true">N</kbd></button>
       <button type="button" id="sync-btn" class="sync-btn" data-kind="saved" aria-label="Saved. Open sync details"><i class="sync-dot" aria-hidden="true"></i><span id="sync-label" class="sync-label">Saved</span></button>
-      <button type="button" id="notices-btn" class="btn-icon notices-btn" aria-label="Notifications" title="Notifications"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span id="notices-count" class="notices-count" hidden></span></button>
-      <button type="button" id="palette-open" class="btn-icon" aria-label="Search and commands (Ctrl+K)" title="Search and commands"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
-      <button type="button" id="help-btn" class="btn-icon help-btn" aria-label="Take the guided tour" title="Guided tour"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <button type="button" id="notices-btn" class="btn-icon notices-btn" aria-label="Notifications" title="Notifications"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="side-label">Notifications</span><span id="notices-count" class="notices-count" hidden></span></button>
+      <button type="button" id="palette-open" class="btn-icon" aria-label="Search and commands (Ctrl+K)" title="Search and commands"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="side-label">Search</span></button>
+      <button type="button" id="help-btn" class="btn-icon help-btn" aria-label="Take the guided tour" title="Guided tour"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span class="side-label">Guided tour</span></button>
       <div class="avatar-wrap">
         <img id="nav-avatar" class="avatar hidden" src="" alt="You" />
         <span id="nav-initials" class="avatar-initials hidden"></span>
@@ -636,6 +636,7 @@
         </div>
 
         <!-- Weekly and monthly habits: each in its own section, with how many are done this period -->
+        <div class="period-col">
         <div class="card period-card hidden" id="week-card">
           <div class="card-header">
             <h2 class="card-title section-title">This week</h2>
@@ -649,6 +650,7 @@
             <span id="month-count" class="today-date"></span>
           </div>
           <ul id="habits-month" class="habits-list"></ul>
+        </div>
         </div>
 
       </div>

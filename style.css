@@ -97,6 +97,7 @@
   --streak: #B4530A;                                                      /* warm accent reserved for streaks */
 
   --topnav-h: 56px;
+  --side-w: 208px;
   --bottomnav-h: 60px;
   --max-w: 680px;
 
@@ -1815,6 +1816,41 @@ a.rate-row:hover { background: var(--row-hover); }
   #page-stats .stats-range, #page-stats .stats-grid, #page-stats .card-wide { grid-column: 1 / -1; }
   #page-stats .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #page-stats .insights-card.hidden + .by-habit-card { grid-column: 1 / -1; }
+}
+
+/* The week and month cards share a wrapper. Below the widest layout it is not a box at all. */
+.period-col { display: contents; }
+.side-label { display: none; }
+@media (min-width: 1024px) and (max-width: 1279px) { #page-home .period-col > * { grid-column: 1; } }
+
+/* Wide screens: the top bar becomes a sidebar down the left edge, and Home gains a column for the week and month */
+@media (min-width: 1280px) {
+  .app { --topnav-h: 0px; padding-left: var(--side-w); }
+  .topnav { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side-w); height: auto; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); padding: var(--sp-5) var(--sp-3) var(--sp-4); border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto; }
+  .topnav-brand { padding: 0 var(--sp-2); }
+  .topnav-links { flex-direction: column; gap: 2px; padding: 0; background: none; border-radius: 0; }
+  .topnav-links .nav-link { gap: var(--sp-3); padding: 9px var(--sp-3); }
+  .topnav-right { flex: 1; flex-direction: column; align-items: stretch; justify-self: auto; gap: 2px; }
+  .topnav-new { order: 0; justify-content: center; margin: 0 0 var(--sp-4); padding-top: .55rem; padding-bottom: .55rem; }
+  .topnav-new kbd { margin-left: auto; }
+  .topnav-new span { margin-right: auto; }
+  .topnav-right .btn-icon, .topnav-right .sync-btn { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3); width: auto; height: auto; min-height: 40px; padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-ui); font-weight: 500; color: var(--text-2); text-align: left; }
+  .topnav-right .btn-icon:hover { color: var(--text); }
+  .topnav-right .btn-icon .icon { flex: none; }
+  .side-label { display: inline; }
+  .sync-btn .sync-dot { margin: 0 3px; }
+  #palette-open { order: 1; }
+  .notices-btn { order: 2; }
+  .notices-count { position: static; margin-left: auto; }
+  .topnav-right .sync-btn { order: 3; margin-top: auto; }
+  .help-btn { order: 4; }
+  .avatar-wrap { order: 5; margin: var(--sp-3) var(--sp-3) 0; }
+  #page-home .page-content { max-width: 1320px; grid-template-columns: minmax(0, 1fr) 320px; column-gap: var(--sp-6); }
+  #page-home .summary { top: var(--sp-6); }
+  #page-home .page-content:has(.period-card:not(.hidden)) { grid-template-columns: minmax(0, 1fr) 280px 312px; }
+  #page-home .page-content:has(.period-card:not(.hidden)) > .period-col { display: flex; flex-direction: column; gap: var(--sp-4); grid-column: 2; grid-row: 1 / span 8; min-width: 0; }
+  #page-home .page-content:has(.period-card:not(.hidden)) > .summary { grid-column: 3; }
+  .period-col .habit-name { white-space: normal; overflow-wrap: anywhere; }      /* a narrow column: the name wraps instead of being cut */
 }
 
 /* Landing, desktop: headline across the top, sign-up beside a staged demo */

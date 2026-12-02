@@ -323,4 +323,28 @@ module.exports = (scenario, c) => {
   for (const [tag, opts] of [['', {}], ['-dark', { colorScheme: 'dark', seed: { theme: 'dark' } }]]) {
     run('b7-verify' + tag, opts, async () => { await b7land(); await ev(`(() => { document.getElementById('auth-email').value = 'new@example.com'; document.getElementById('auth-password').value = 'secret1'; document.querySelector('#auth-mode [data-mode="signup"]').click(); document.getElementById('email-auth-form').requestSubmit(); })()`); await ready(); await settle(1200); });
   }
+  // ── Batch 8: getting around (search, shortcuts, sync, notifications, new version, wide and tablet layouts) ──
+  const b8notices = JSON.stringify([
+    { id: 'm1', kind: 'milestone', title: '14 days in a row', text: 'Workout for 30 minutes', at: Date.now() - 12 * 60000, read: false },
+    { id: 'a1', kind: 'achievement', title: 'Achievement earned: Fifty up', text: 'Complete habits 50 times', at: Date.now() - 3 * 3600000, read: false },
+    { id: 's1', kind: 'shield', title: 'Streak shield used', text: 'It covered Tuesday 1 December, so your streak carried on.', at: Date.now() - 26 * 3600000, read: true },
+    { id: 'l1', kind: 'level', title: 'Level 3 reached', text: '', at: Date.now() - 4 * 86400000, read: true },
+  ]);
+  const b8home = async () => { await ready(); await waitFor(`!!document.querySelector('#habits .habit-item')`); await settle(900); };
+  for (const [tag, dark] of [['', false], ['-dark', true]]) {
+    const seed = { ...signedIn(), habitly_confirm: null, mock_fb_db: db, 'habitly_notices_u-test': b8notices, ...(dark ? { theme: 'dark' } : {}) };
+    const phone = { seed, ...(dark ? { colorScheme: 'dark' } : {}) }, desk = { ...phone, mobile: false };
+    run('b8-desktop-home' + tag, desk, async () => { await b8home(); });
+    run('b8-desktop-stats' + tag, desk, async () => { await b8home(); await ev(`location.hash = '#stats'`); await settle(1500); });
+    run('b8-desktop-palette' + tag, desk, async () => { await b8home(); await ev(`document.getElementById('palette-open').click()`); await settle(600); await ev(`(() => { const i = document.querySelector('#palette input'); i.value = 're'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await settle(600); });
+    run('b8-desktop-shortcuts' + tag, desk, async () => { await b8home(); await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }))`); await settle(600); });
+    run('b8-phone-home' + tag, phone, async () => { await b8home(); });
+    run('b8-phone-palette' + tag, phone, async () => { await b8home(); await ev(`document.getElementById('palette-open').click()`); await settle(600); });
+    run('b8-phone-notices' + tag, phone, async () => { await b8home(); await ev(`document.getElementById('notices-btn').click()`); await settle(600); });
+    run('b8-phone-sync' + tag, phone, async () => { await b8home(); await ev(`document.getElementById('sync-btn').click()`); await settle(600); });
+    run('b8-phone-update' + tag, phone, async () => { await b8home(); await ev(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'habitly-update' } }))`); await settle(500); });
+    run('b8-tablet-home' + tag, desk, async () => { await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await b8home(); });
+    run('b8-tablet-stats' + tag, desk, async () => { await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await b8home(); await ev(`location.hash = '#stats'`); await settle(1500); });
+    run('b8-tablet-dialog' + tag, desk, async () => { await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await b8home(); await ev(`document.getElementById('topnav-new').click()`); await settle(700); });
+  }
 };

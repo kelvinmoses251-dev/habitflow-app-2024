@@ -1801,12 +1801,14 @@ a.rate-row:hover { background: var(--row-hover); }
   .stat-tile + .stat-tile { border-left: 0; border-top: 1px solid var(--border); padding-top: var(--sp-2); margin-top: var(--sp-2); padding-left: 0; }
 }
 
-/* Desktop dashboard: today's list on the left, the progress summary pinned on the right */
-@media (min-width: 1024px) {
-  .topnav-new kbd { display: inline-block; }
+/* Tablets and up: today's list on the left, the progress summary pinned on the right (a narrower one on tablets),
+   and Stats in two columns */
+@media (min-width: 1024px) { .topnav-new kbd { display: inline-block; } }
+@media (min-width: 768px) {
   #page-home .page-content {
-    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: repeat(3, auto) 1fr;
-    column-gap: 40px; row-gap: var(--sp-4); align-items: start;
+    --progress-w: 320px; --col-gap: var(--sp-5);
+    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) var(--progress-w); grid-template-rows: repeat(3, auto) 1fr;
+    column-gap: var(--col-gap); row-gap: var(--sp-4); align-items: start;
   }
   #page-home .page-content > * { grid-column: 1; }
   #page-home .summary { grid-column: 2; grid-row: 1 / span 8; position: sticky; top: calc(var(--topnav-h) + var(--sp-6)); }
@@ -1821,7 +1823,12 @@ a.rate-row:hover { background: var(--row-hover); }
 /* The week and month cards share a wrapper. Below the widest layout it is not a box at all. */
 .period-col { display: contents; }
 .side-label { display: none; }
-@media (min-width: 1024px) and (max-width: 1279px) { #page-home .period-col > * { grid-column: 1; } }
+@media (min-width: 768px) and (max-width: 1279px) { #page-home .period-col > * { grid-column: 1; } }
+@media (min-width: 1024px) { #page-home .page-content { --progress-w: 372px; --col-gap: 40px; } }
+/* On a tablet the top bar is full: the sync status is its dot alone */
+@media (min-width: 768px) and (max-width: 1023px) { .sync-label { display: none; } .topnav { padding: 0 var(--sp-5); } .topnav-new { margin-right: var(--sp-2); } }
+/* Between the phone and the sidebar the bar's three parts take the room they need, the tabs centred in what is left */
+@media (min-width: 768px) and (max-width: 1279px) { .topnav { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--sp-3); } .topnav-links { justify-self: center; } .topnav-new { white-space: nowrap; } }
 
 /* Wide screens: the top bar becomes a sidebar down the left edge, and Home gains a column for the week and month */
 @media (min-width: 1280px) {

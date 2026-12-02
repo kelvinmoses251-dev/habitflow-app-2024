@@ -25,7 +25,7 @@ module.exports = (scenario, c) => {
     for (const [page, ws] of Object.entries(bad)) check(`${page} fits every width`, ws.length === 0, 'overflows at ' + ws.join(', '));
   });
 
-  scenario('layout: desktop home is a two-column dashboard with a pinned summary; it stacks below 1024px', async () => {
+  scenario('layout: desktop home is a two-column dashboard with a pinned summary; it stacks below 768px', async () => {
     await boot({ seed: seed(), mobile: false });
     await ready(); await sleep(500);
     const sum = await rect('.summary'), list = await rect('#habits');
@@ -35,7 +35,10 @@ module.exports = (scenario, c) => {
     check('the list gets the wider column', list.w > sum.w * 1.4, `${list.w} vs ${sum.w}`);
     await viewport(900, 900); await sleep(300);
     const s2 = await rect('.summary'), l2 = await rect('#habits');
-    check('below 1024px the summary stacks above the list', s2.b <= l2.t && Math.abs(s2.l - l2.l) < 40, JSON.stringify({ s2, l2 }));
+    check('on a tablet the summary stays beside the list, narrower', s2.l >= l2.r && s2.w <= 320, JSON.stringify({ s2, l2 }));
+    await viewport(700, 900); await sleep(300);
+    const s3 = await rect('.summary'), l3 = await rect('#habits');
+    check('below 768px the summary stacks above the list', s3.b <= l3.t && Math.abs(s3.l - l3.l) < 40, JSON.stringify({ s3, l3 }));
     noExceptions();
   });
 

@@ -57,4 +57,37 @@ module.exports = (scenario, c) => {
     check('nothing scrolls sideways', await fits());
     noExceptions();
   });
+  // ── 79: tablets ──────────────────────────────────────────
+  scenario('tablets: from 768px Home and Stats use two columns, and dialogs are centred cards', async () => {
+    await boot({ seed: seed(mixed()) }); await rows();
+    const bar = () => ev(`(() => { const [a, b, c] = ['.topnav-brand', '.topnav-links', '.topnav-right'].map(s => document.querySelector(s).getBoundingClientRect()); return a.right <= b.left - 8 && b.right <= c.left - 8 && c.right <= document.documentElement.clientWidth + 1 && a.left >= 0 && document.getElementById('topnav-new').getBoundingClientRect().height <= 44; })()`);
+    const whole = () => ev(`(() => { const s = document.getElementById('summary'), r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter(e => e.getClientRects().length).every(e => e.getBoundingClientRect().right <= r.right + 1 && e.scrollWidth <= e.clientWidth + 1); })()`);
+    for (const [w, h] of [[768, 1024], [820, 1180], [1023, 768]]) {
+      await size(w, h);
+      const list = await box(LIST), sum = await box(q('#summary')), week = await box(q('#week-card'));
+      check(`${w}px: today and progress sit side by side, progress the narrower`, list && sum && list.r <= sum.l && sum.w >= 260 && sum.w <= 320 && list.w >= 360 && Math.abs(sum.t - (await box(q('#page-home .new-habit'))).t) <= 2, JSON.stringify({ list, sum }));
+      check(`${w}px: this week stays under today, in the same column`, week && week.l === list.l && week.t >= list.b && week.r <= sum.l, JSON.stringify(week));
+      check(`${w}px: nothing scrolls sideways and the top bar's parts do not collide`, (await fits()) && await bar());
+      check(`${w}px: nothing in the progress card is clipped or cut short`, await whole());
+      check(`${w}px: the bottom bar is not shown`, !(await visible('.bottomnav')));
+    }
+    await size(1024, 768);
+    const wide = await box(q('#summary'));
+    check('from 1024px the progress column has its full width', wide && wide.w >= 360 && await fits() && await bar(), JSON.stringify(wide));
+    await size(767, 1024);
+    const one = await box(LIST), oneSum = await box(q('#summary'));
+    check('one pixel under 768 it is a single column with the bottom bar', one && oneSum && oneSum.b <= one.t && (await visible('.bottomnav')) && await fits(), JSON.stringify({ one, oneSum }));
+    await size(768, 1024);
+    await ev(`location.hash = '#stats'`); await sleep(900);
+    const cards = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#page-stats .stats-body > .card')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right) }; }))`));
+    check('Stats is two columns at 768px', cards.some(a => cards.some(b => a.t === b.t && a.l < b.l)) && cards.every(k => k.r <= 768) && await fits(), JSON.stringify(cards.slice(0, 6)));
+    check('and no chart or table spills out of its card', await ev(`[...document.querySelectorAll('#page-stats .stats-body > .card')].filter(e => e.getClientRects().length).every(e => e.scrollWidth <= e.clientWidth + 1)`));
+    await ev(`location.hash = '#home'`); await sleep(600);
+    await size(820, 1180);
+    await ev(`document.getElementById('topnav-new').click()`); await sleep(600);
+    const dlg = await box(`document.querySelector('.modal:not(.hidden) .dialog')`), vw = await ev(`document.documentElement.clientWidth`), vh = await ev(`innerHeight`);
+    check('a dialog is a centred card, not a sheet from the bottom', dlg && Math.abs((dlg.l + dlg.r) / 2 - vw / 2) <= 2 && dlg.t >= 16 && dlg.b <= vh - 16 && dlg.w <= 680 && !(await ev(`(() => { const h = document.querySelector('.modal:not(.hidden) .sheet-handle'); return !!h && h.getClientRects().length > 0; })()`)), JSON.stringify({ dlg, vw, vh }));
+    await ev(`document.getElementById('habit-cancel').click()`); await sleep(300);
+    noExceptions();
+  });
 };

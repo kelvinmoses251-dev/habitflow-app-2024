@@ -559,6 +559,19 @@ html.dialog-open { overflow: hidden; }
 .palette .sheet-handle { margin-top: var(--sp-2); }
 @media (pointer: coarse), (max-width: 640px) { .palette-foot { display: none; } .palette.dialog { margin-top: 0; } }
 
+/* Is everything saved? A small status in the top bar. Shape as well as colour says which state it is. */
+.sync-btn { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); color: var(--text-2); background: none; border: 0; border-radius: var(--r-md); cursor: pointer; }
+.sync-btn:hover { background: var(--surface-2); }
+.sync-dot { flex: none; width: 10px; height: 10px; border-radius: var(--r-full); background: var(--success); }
+.sync-btn[data-kind="saving"] .sync-dot { background: none; border: 2px solid var(--primary); }
+.sync-btn[data-kind="waiting"] .sync-dot, .sync-btn[data-kind="offline"] .sync-dot { background: none; border: 2px solid var(--warning); }
+.sync-btn[data-kind="problem"] .sync-dot { background: var(--danger); border-radius: var(--r-sm); }
+.sync-btn[data-kind="waiting"], .sync-btn[data-kind="offline"] { color: var(--warning); }
+.sync-btn[data-kind="problem"] { color: var(--danger); }
+.sync-label { white-space: nowrap; }
+#sync-modal .dialog-actions > button[hidden] { display: none; }
+@media (max-width: 767px) { .sync-btn { padding: 0 var(--sp-1); min-width: 28px; justify-content: center; } .sync-label { display: none; } }
+
 /* The list of keyboard shortcuts */
 .sc-list { display: grid; gap: var(--sp-5); }
 .sc-group h3 { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--sp-1); }

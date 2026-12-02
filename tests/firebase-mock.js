@@ -64,7 +64,14 @@ export const persistentLocalCache = () => ({});
 export const persistentMultipleTabManager = () => ({});
 // While "offline", real Firestore applies a write locally at once but the returned promise only resolves on
 // server acknowledgement. Tests flip window.__mockOffline to reproduce that (a promise that never settles).
-const ack = v => (W.__mockOffline ? new Promise(() => {}) : v);
+const waiting = (W.__mockWaiting ||= []);
+const ack = v => {
+  if (W.__mockRefuse) { W.__mockRefuse = false; return Promise.reject(Object.assign(new Error('refused'), { code: 'permission-denied' })); }
+  return W.__mockOffline ? new Promise(resolve => waiting.push(() => resolve(v))) : v;
+};
+W.__mockFlush = () => { waiting.splice(0).forEach(send => send()); };
+export async function disableNetwork() { W.__mockRetries = (W.__mockRetries || 0) + 1; }
+export async function enableNetwork() { if (!W.__mockOffline) W.__mockFlush(); }
 export const collection = (_db, name) => ({ kind: 'col', name });
 export const doc = (_db, name, id) => ({ kind: 'doc', name, id });
 export const where = (f, op, v) => ({ f, op, v });

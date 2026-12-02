@@ -37,4 +37,50 @@ module.exports = (scenario, c) => {
     check('nothing loops', await ev(`[...document.querySelectorAll('.page')].every(p => getComputedStyle(p).animationIterationCount !== 'infinite')`));
     noExceptions();
   });
+  // ── 74: is everything saved? ─────────────────────────────
+  const syncSays = () => ev(`document.getElementById('sync-btn').dataset.kind + ':' + document.getElementById('sync-btn').getAttribute('aria-label')`);
+  const tick = id => ev(`document.querySelector('#page-home .habit-check[data-id="${id}"]').click()`);
+  scenario('sync: the top bar says whether everything is saved, and opens to the detail', async () => {
+    await boot({ seed: seed(two()), mobile: false }); await rows(); await sleep(500);
+    check('with nothing waiting it says Saved', /^saved:Saved\./.test(await syncSays()), await syncSays());
+    await ev(`document.getElementById('sync-btn').click()`); await sleep(350);
+    check('it opens to the detail: everything saved, and when the server last answered', (await visible('#sync-modal')) && /Everything is saved\. Last synced just now\./.test(await text('#sync-detail')) && !(await visible('#sync-retry')), await text('#sync-detail'));
+    check('the dialog has a handle and a way out', await ev(`!!document.querySelector('#sync-modal .dialog > .sheet-handle') && !!document.querySelector('#sync-modal [data-dismiss]')`));
+    await ev(`document.getElementById('sync-close').click()`); await sleep(300);
+    await ev(`window.__mockOffline = true`);
+    await tick('a'); await sleep(900);
+    check('a change the server has not answered yet reads Saving, never Saved', /^saving:Saving\./.test(await syncSays()), await syncSays());
+    check('the habit itself was ticked at once: nothing waits on the status', await ev(`document.querySelector('#page-home .habit-check[data-id="a"]').checked`));
+    await sleep(6000);
+    check('unanswered for a while, it says how many changes are waiting', /^waiting:\d+ changes? waiting\./.test(await syncSays()), await syncSays());
+    await ev(`document.getElementById('sync-btn').click()`); await sleep(350);
+    check('and the detail offers to try again', (await visible('#sync-retry')) && /saved on this device/.test(await text('#sync-detail')), await text('#sync-detail'));
+    await ev(`window.__mockOffline = false; document.getElementById('sync-retry').click()`); await sleep(700);
+    check('Try again now reconnects, the change goes through, and it says Saved again', (await ev(`window.__mockRetries`)) === 1 && /^saved:/.test(await syncSays()) && /Everything is saved/.test(await text('#sync-detail')), await syncSays());
+    noExceptions();
+  });
+
+  scenario('sync: offline and refused changes are said plainly, on a phone too', async () => {
+    await boot({ seed: seed(two()) }); await rows(); await sleep(400);
+    await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await ev(`window.__mockOffline = true; window.dispatchEvent(new Event('offline'))`); await sleep(300);
+    check('offline with nothing waiting says Offline', /^offline:Offline\./.test(await syncSays()), await syncSays());
+    await tick('a'); await sleep(900);
+    check('a change made offline is counted as waiting at once', /^waiting:[0-9]+ changes? waiting\./.test(await syncSays()), await syncSays());
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await ev(`window.__mockOffline = false; window.__mockFlush(); window.dispatchEvent(new Event('online'))`); await sleep(600);
+    check('back online and answered, it is Saved', /^saved:/.test(await syncSays()), await syncSays());
+    await ev(`window.__mockRefuse = true`);
+    await tick('b'); await sleep(1200);
+    check('a change the server refuses is not called saved', /^problem:1 change not saved\./.test(await syncSays()), await syncSays());
+    await ev(`document.getElementById('sync-btn').click()`); await sleep(350);
+    check('the detail says what to do, and can be cleared', /refused/.test(await text('#sync-detail')) && (await visible('#sync-clear')));
+    await ev(`document.getElementById('sync-clear').click()`); await sleep(300);
+    check('clearing it returns to Saved', /^saved:/.test(await syncSays()));
+    await ev(`document.getElementById('sync-close').click()`); await sleep(300);
+    await size(320, 640); await sleep(300);
+    check('on a 320px phone the status is a small mark that does not crowd the bar', await ev(`(() => { const b = document.getElementById('sync-btn').getBoundingClientRect(); return b.width <= 44 && b.height >= 44 && document.documentElement.scrollWidth <= innerWidth && getComputedStyle(document.getElementById('sync-label')).display === 'none'; })()`));
+    check('each state has its own shape, not only its own colour', await ev(`(() => { const b = document.getElementById('sync-btn'), d = b.querySelector('.sync-dot'); const look = k => { b.dataset.kind = k; const s = getComputedStyle(d); return s.borderTopWidth + '|' + s.borderTopLeftRadius + '|' + (s.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'hollow' : 'solid'); }; const seen = ['saved', 'saving', 'problem'].map(look); b.dataset.kind = 'saved'; return new Set(seen).size === 3; })()`));
+    noExceptions();
+  });
 };

@@ -65,6 +65,7 @@
   <link rel="modulepreload" href="stats-export.js?v=1" />
   <link rel="modulepreload" href="onboarding.js?v=1" />
   <link rel="modulepreload" href="shortcuts.js?v=1" />
+  <link rel="modulepreload" href="sync.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
@@ -474,6 +475,7 @@
     </nav>
     <div class="topnav-right">
       <button type="button" id="topnav-new" class="btn-primary topnav-new" aria-label="New habit (press N)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New habit</span><kbd aria-hidden="true">N</kbd></button>
+      <button type="button" id="sync-btn" class="sync-btn" data-kind="saved" aria-label="Saved. Open sync details"><i class="sync-dot" aria-hidden="true"></i><span id="sync-label" class="sync-label">Saved</span></button>
       <button type="button" id="palette-open" class="btn-icon" aria-label="Search and commands (Ctrl+K)" title="Search and commands"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" id="help-btn" class="btn-icon help-btn" aria-label="Take the guided tour" title="Guided tour"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
       <div class="avatar-wrap">
@@ -1279,6 +1281,20 @@
     <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results"></ul>
     <p id="palette-empty" class="palette-empty" role="status" hidden>Nothing matches. Try fewer letters.</p>
     <p class="palette-foot" aria-hidden="true"><kbd>Up</kbd><kbd>Down</kbd> to move <kbd>Enter</kbd> to choose <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+
+<!-- Sync details: what is saved, what is waiting, when the server last answered -->
+<div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+  <div class="dialog dialog-narrow">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="sync-title">Saved</h2>
+    <p class="dialog-text" id="sync-detail" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="sync-close" data-dismiss class="btn-secondary" type="button">Close</button>
+      <button id="sync-clear" class="btn-secondary" type="button" hidden>Clear this</button>
+      <button id="sync-retry" class="btn-primary" type="button" hidden>Try again now</button>
+    </div>
   </div>
 </div>
 

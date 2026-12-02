@@ -10,7 +10,7 @@ import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, addDoc, query, where,
   onSnapshot, deleteDoc, doc, setDoc, updateDoc, getDoc,
-  arrayUnion, arrayRemove, getDocs, orderBy, limit, deleteField, increment
+  arrayUnion, arrayRemove, getDocs, orderBy, limit, deleteField, increment, enableNetwork, disableNetwork
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getMessaging, getToken, onMessage
@@ -26,6 +26,7 @@ import * as habitPage from "./habit-page.js?v=1";
 import { longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records } from "./stats.js?v=1";
 import * as statsPage from "./stats-page.js?v=1";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
+import { createSync, syncState } from "./sync.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
 import { toCsv, reportModel } from "./stats-export.js?v=1";
 import { weekReview, focusChoices, focusProgress, withReview, story, suggestions } from "./stats-review.js?v=1";
@@ -164,8 +165,33 @@ try {
 // A Firestore write promise only resolves on SERVER acknowledgement, which never happens while offline, yet the
 // local cache has already applied the change and fired snapshots. So UI flows must not `await` writes:
 // hand them to this helper, which reports a real failure (e.g. permission denied) without blocking anything.
+// ── Is everything saved? ──────────────────────────────────
+// The app never waits for a write, so it owes an honest answer to "did that save?". Every background write is
+// counted from the moment it is sent until the server acknowledges (or refuses) it. A status in the top bar says
+// Saved, Saving, how many changes are waiting, or that one was refused; it opens to the detail, when the server
+// last answered, and "Try again now". It only reports: nothing waits on it.
+const sync = createSync(() => drawSync());
+let syncTick = 0;
+function drawSync() {
+  const btn = document.getElementById('sync-btn');
+  if (!btn) return;
+  const snap = sync.snapshot(navigator.onLine !== false), st = syncState(snap);
+  btn.dataset.kind = st.kind;
+  document.getElementById('sync-label').textContent = st.label;
+  btn.setAttribute('aria-label', `${st.label}. Open sync details`);
+  if (!document.getElementById('sync-modal').classList.contains('hidden')) {
+    document.getElementById('sync-title').textContent = st.label;
+    document.getElementById('sync-detail').textContent = st.detail;
+    document.getElementById('sync-retry').hidden = !st.retry;
+    document.getElementById('sync-clear').hidden = !st.dismiss;
+  }
+  clearTimeout(syncTick);                                             // "Saving" becomes "waiting" if no answer comes
+  if (snap.pending) syncTick = setTimeout(drawSync, 1500);
+}
 function backgroundWrite(promise, what = 'save your changes', quiet = false) {
-  Promise.resolve(promise).catch(err => {
+  const done = sync.begin();
+  Promise.resolve(promise).then(() => done(true), err => {
+    done(false);
     console.warn(`Could not ${what}:`, err);
     if (!quiet) toast(`Couldn't ${what}. ${err && err.code === 'permission-denied' ? 'You may need to sign in again.' : 'It will retry when you are back online.'}`, 'error', 5000);
   });
@@ -303,6 +329,7 @@ function resetUserState() {
   moments.resetCelebrations();
   moments.hideMoment();
   goalsPicked.clear(); goalsUnticked.clear();
+  sync.reset();
   userReviews = {}; reviewing = null; telling = null;
   statsLasting = { habits: null, today: '', year: null };
   ['milestone-modal', 'level-modal', 'achievements-modal', 'comeback-modal', 'recap-modal', 'review-modal', 'story-modal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
@@ -1078,7 +1105,7 @@ function initRouter() {
 
 // ── Escape closes the top-most dialog (keyboard users were trapped in modals) ──
 const ESC_CLOSERS = [   // ordered top of the stack first
-  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
+  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
   ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
@@ -1486,8 +1513,20 @@ function updateOnlineStatus(announce = false) {
   document.getElementById('offline-bar')?.classList.toggle('hidden', !offline);
   if (announce && !offline) toast('Back online. Syncing your changes', 'success');
 }
-window.addEventListener('offline', () => updateOnlineStatus());
-window.addEventListener('online', () => updateOnlineStatus(true));
+window.addEventListener('offline', () => { updateOnlineStatus(); drawSync(); });
+window.addEventListener('online', () => { updateOnlineStatus(true); drawSync(); });
+document.getElementById('sync-btn')?.addEventListener('click', () => { document.getElementById('sync-modal').classList.remove('hidden'); drawSync(); track('sync_details_opened'); });
+document.getElementById('sync-close')?.addEventListener('click', () => document.getElementById('sync-modal').classList.add('hidden'));
+document.getElementById('sync-clear')?.addEventListener('click', () => sync.clearFailed());
+document.getElementById('sync-retry')?.addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  setBusy(btn, 'Trying');
+  try { await disableNetwork(db); await enableNetwork(db); }       // drop the connection and make a new one: waiting writes are sent again
+  catch (_) { /* still offline: they stay queued */ }
+  setBusy(btn, null);
+  drawSync();
+  track('sync_retry');
+});
 
 // Until the first habits arrive, Today shows four still placeholder rows instead of an empty list.
 function showHabitPlaceholders() {
@@ -1811,7 +1850,7 @@ function subscribeToHabits() {
     const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     // The first snapshot can come from this device's cache and be days out of date. Cards the app raises itself
     // wait for the server (or, when the cache was already right and no second snapshot comes, a few seconds).
-    if (!snap.metadata.fromCache) habitsFresh = true;
+    if (!snap.metadata.fromCache) { habitsFresh = true; if (!snap.metadata.hasPendingWrites) sync.synced(); }
     else if (!habitsFresh && !freshTimer) freshTimer = setTimeout(() => { freshTimer = 0; if (!currentUser || habitsFresh) return; habitsFresh = true; checkAndApplyStreakShield(); maybeWelcomeBack(); maybeOfferRecap(); }, 3500);
 
     // First authoritative snapshot only: brand-new account => adopt the landing demo

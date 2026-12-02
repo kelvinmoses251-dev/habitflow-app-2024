@@ -21,16 +21,47 @@ import { timeSlot, currentSlot, slotOrder, SLOT_LABEL, weekDots, attachSwipe, at
 import { setBusy, setFieldError, clearFieldError, enhanceSelect, watchDialogs, toast } from "./ui.js?v=8";
 import { LEVELS, levelInfo, xpHistory, milestoneCrossed, MILESTONE_LINES, achievements, daysAway, daysMissed, lastDoneDay, MOODS, moodInsights, moodOf, dayRecap, perfectStretch } from "./motivation.js?v=2";
 import * as moments from "./moments.js?v=1";
-import { habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNotes, habitInsights, sessionTotals, withSession } from "./habit-history.js?v=1";
-import * as habitPage from "./habit-page.js?v=1";
-import { longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records } from "./stats.js?v=1";
-import * as statsPage from "./stats-page.js?v=1";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
 import { createSync, syncState } from "./sync.js?v=1";
 import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
-import { toCsv, reportModel } from "./stats-export.js?v=1";
-import { weekReview, focusChoices, focusProgress, withReview, story, suggestions } from "./stats-review.js?v=1";
+
+// ── Loaded when first needed ──────────────────────────────
+// Stats (with its reviews and exports) and a habit's own page are whole screens that most visits never open, so
+// their code is fetched when one is first opened instead of at start. The names below are filled in when the
+// module arrives; every way in goes through loadStats() or loadHabitPage() first.
+let statsPage = null, habitPage = null;
+let longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records;
+let toCsv, reportModel, weekReview, focusChoices, focusProgress, withReview, story, suggestions;
+let habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNotes, habitInsights, sessionTotals, withSession;
+let statsLoading = null, habitLoading = null;
+function loadStats() {
+  return statsLoading ||= Promise.all([import('./stats.js?v=1'), import('./stats-page.js?v=1'), import('./stats-export.js?v=1'), import('./stats-review.js?v=1')])
+    .then(([a, b, c, d]) => {
+      ({ longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records } = a);
+      ({ toCsv, reportModel } = c);
+      ({ weekReview, focusChoices, focusProgress, withReview, story, suggestions } = d);
+      statsPage = b;
+    })
+    .catch(err => { statsLoading = null; throw err; });                // a failed fetch can be tried again
+}
+function loadHabitPage() {
+  return habitLoading ||= Promise.all([import('./habit-history.js?v=1'), import('./habit-page.js?v=1')])
+    .then(([a, b]) => {
+      ({ habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNotes, habitInsights, sessionTotals, withSession } = a);
+      habitPage = b;
+    })
+    .catch(err => { habitLoading = null; throw err; });
+}
+// Draw a screen once its code is here; if it cannot be fetched (offline, and never opened before), say so.
+let loadFailSaid = 0;
+function afterLoad(load, draw, what) {
+  load().then(draw, () => {
+    if (Date.now() - loadFailSaid < 4000) return;                      // one message, not one per redraw
+    loadFailSaid = Date.now();
+    toast(`Could not load ${what}. Check your connection and try again.`, 'error', 5000);
+  });
+}
 import { createSounds, SOUND_THEMES, soundTheme } from "./sounds.js?v=1";
 watchDialogs();   // one behaviour for every dialog: focus, scroll lock, backdrop and drag dismissal
 
@@ -3674,8 +3705,10 @@ document.getElementById('deleted-habits-list').addEventListener('click', async e
 // ── Render: Stats Page ────────────────────────────────────
 // The period is chosen with the switcher at the top of the page and remembered on this device. Every figure on the
 // page follows it (stats.js works them out; stats-page.js draws them).
-let statsPeriod = PERIODS.includes(localStorage.getItem('habitly_stats_period')) ? localStorage.getItem('habitly_stats_period') : 'week';
+let statsPeriod = localStorage.getItem('habitly_stats_period') || 'week';      // checked against PERIODS once stats.js is here
 function renderStats() {
+  if (!statsPage) { if (location.hash === '#stats') afterLoad(loadStats, renderStats, 'Stats'); return; }
+  if (!PERIODS.includes(statsPeriod)) statsPeriod = 'week';
   const root = document.getElementById('page-stats');
   document.getElementById('stats-empty').hidden = allHabits.length > 0;
   document.getElementById('stats-body').hidden = allHabits.length === 0;
@@ -3864,7 +3897,7 @@ document.getElementById('review-body')?.addEventListener('change', e => {
   else if (t.name.startsWith('slip-')) { const id = t.name.slice(5); if (t.value === 'pause') reviewing.pause.add(id); else reviewing.pause.delete(id); }
 });
 function setStatsPeriod(period, focus = false) {
-  if (!PERIODS.includes(period)) return;
+  if (!statsPage || !PERIODS.includes(period)) return;
   statsPeriod = period;
   try { localStorage.setItem('habitly_stats_period', period); } catch (_) { /* storage blocked: the choice lasts for this visit */ }
   renderStats();
@@ -3876,9 +3909,13 @@ document.getElementById('stats-period')?.addEventListener('click', e => {
   if (b) setStatsPeriod(b.dataset.period);
 });
 document.getElementById('stats-period')?.addEventListener('keydown', e => {
+  if (!statsPage) return;
   const next = statsPage.periodForKey(e.key, PERIODS, statsPeriod);
   if (next) { e.preventDefault(); setStatsPeriod(next, true); }
 });
+// A pointer or a finger arriving on the Stats tab starts fetching its code, so the tap finds it ready
+document.querySelectorAll('[data-page="stats"]').forEach(a => ['pointerenter', 'touchstart', 'focus'].forEach(t =>
+  a.addEventListener(t, () => { loadStats().catch(() => {}); }, { passive: true, once: true })));
 
 // ── Insights: turn raw check-ins into plain-language observations ──
 function buildInsights(habits, today = new Date()) {
@@ -4087,6 +4124,7 @@ function downloadText(filename, text, type) {
 }
 function exportCsv() {
   closeExportConfirmModal();
+  if (!statsPage) { afterLoad(loadStats, exportCsv, 'the export'); return; }
   if (!allHabits || allHabits.length === 0) { toast('No habits to export', 'warning'); return; }
   try {
     downloadText(`habitly-check-ins-${dayKey()}.csv`, toCsv(allHabits, catLabelOf), 'text/csv;charset=utf-8');
@@ -4107,6 +4145,8 @@ async function executeDataExport() {
   }
   try {
     toast('Preparing your report\u2026', 'info', 1500);
+    try { await loadStats(); }
+    catch (_) { toast('Could not load the report. Check your connection and try again.', 'error'); return; }
     try { await ensureLib('pdf'); }
     catch (_) { toast('Could not load the PDF generator. Check your connection and try again.', 'error'); return; }
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
@@ -4436,6 +4476,7 @@ function habitPageRouted(showing, arg = '') {
 // Show whatever the address names. arrived: the address has just changed (so move to the top and take the focus).
 function showHabitRoute(arrived) {
   if (habitLeaving && !arrived) return;
+  if (!habitPage) { afterLoad(loadHabitPage, () => { if (habitPageActive()) showHabitRoute(arrived); }, 'this page'); return; }
   const body = document.getElementById('habit-body'), missing = document.getElementById('habit-missing');
   if (!habitsLoaded) { body.hidden = true; missing.hidden = true; return; }      // shown as soon as the habits arrive
   const habit = habitRouteId ? allHabits.find(x => x.id === habitRouteId && !x.archivedAt) : null;
@@ -4627,9 +4668,14 @@ function finishFocusSession() {
   const h = activeTimerHabit && allHabits.find(x => x.id === activeTimerHabit.id);
   // Every finished session is kept on the habit (when, and how long), for the history on its page
   if (h) {
-    const so = sessionTotals(h.sessions, { count: h.focusCount, minutes: h.focusMinutes });   // totals so far (counters, or what is stored)
-    backgroundWrite(updateDoc(doc(db, 'habits', h.id), { sessions: withSession(h.sessions, Date.now(), timerMinutes), focusCount: so.count + 1, focusMinutes: so.minutes + timerMinutes }), 'save the focus session', true);
-    track('focus_session_finished', { minutes: timerMinutes });
+    const at = Date.now(), minutes = timerMinutes;
+    loadHabitPage().then(() => {                                       // the session list is kept by the habit page's code
+      const so = sessionTotals(h.sessions, { count: h.focusCount, minutes: h.focusMinutes });   // totals so far (counters, or what is stored)
+      backgroundWrite(updateDoc(doc(db, 'habits', h.id), { sessions: withSession(h.sessions, at, minutes), focusCount: so.count + 1, focusMinutes: so.minutes + minutes }), 'save the focus session', true);
+    }, () => {                                                         // it could not be fetched: the totals are still counted
+      backgroundWrite(updateDoc(doc(db, 'habits', h.id), { focusCount: increment(1), focusMinutes: increment(minutes) }), 'save the focus session', true);
+    });
+    track('focus_session_finished', { minutes });
   }
   // A session completes the habit like a normal tick, for the normal XP, once. It used to add 50 XP every
   // time, even on a habit that was already done, so short sessions could be repeated for unlimited XP.

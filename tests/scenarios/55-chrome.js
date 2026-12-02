@@ -153,4 +153,52 @@ module.exports = (scenario, c) => {
     check('and the app comes back without the prompt', !(await visible('#update-bar')));
     noExceptions();
   });
+  // ── 76: the code for a screen is fetched when the screen is first opened ─
+  const LAZY_FILES = ['stats.js', 'stats-page.js', 'stats-review.js', 'stats-export.js', 'habit-history.js', 'habit-page.js'];
+  const fetched = () => ev(`JSON.stringify([...new Set(performance.getEntriesByType('resource').map(r => new URL(r.name).pathname.slice(1)))].filter(p => ${JSON.stringify(LAZY_FILES)}.includes(p)))`).then(JSON.parse);
+  const statsDrawn = () => waitFor(`!!document.querySelector('#stats-period [data-period]') && document.getElementById('stats-range').textContent.trim().length > 0`, 8000);
+  const habitDrawn = () => waitFor(`!document.getElementById('habit-body').hidden && document.getElementById('page-habit').classList.contains('active') && /Read/.test(document.getElementById('habit-body').textContent)`, 8000);
+  scenario('load: Home does not fetch the Stats or habit-page code until one is opened', async () => {
+    await boot({ seed: seed({ a: H('Read', { completedDates: [day(0), day(1), day(2)] }), b: H('Run', { order: 2 }) }) }); await rows(); await sleep(1200);
+    check('opening Home fetches none of it', (await fetched()).length === 0, JSON.stringify(await fetched()));
+    check('and the page does not ask for it in advance', await ev(`![...document.querySelectorAll('link[rel="modulepreload"]')].some(l => /stats|habit-page|habit-history/.test(l.getAttribute('href')))`));
+    await ev(`location.hash = '#stats'`);
+    check('opening Stats fetches its code and draws the page', await statsDrawn());
+    const afterStats = await fetched();
+    check('only what Stats needs: the habit page is still not fetched', ['stats.js', 'stats-page.js'].every(f => afterStats.includes(f)) && !afterStats.includes('habit-page.js'), JSON.stringify(afterStats));
+    await ev(`location.hash = '#habit/a'`);
+    check('opening a habit fetches its page and draws it', await habitDrawn());
+    const all = await fetched();
+    check('by then both of its files have arrived', ['habit-history.js', 'habit-page.js'].every(f => all.includes(f)), JSON.stringify(all));
+    await ev(`location.hash = '#home'`); await sleep(500);
+    check('Home still works afterwards', await visible('#page-home .habit-item'));
+    noExceptions();
+  });
+
+  scenario('load: a direct link to Stats or to a habit still opens, and a failed fetch says so and can be retried', async () => {
+    await boot({ seed: seed({ a: H('Read', { completedDates: [day(0), day(1)] }) }), hash: '#stats' });
+    check('starting on Stats draws it', await statsDrawn());
+    await boot({ seed: seed({ a: H('Read', { completedDates: [day(0), day(1)] }) }), hash: '#habit/a' });
+    check('starting on a habit page draws it', await habitDrawn());
+    await send('Network.setBlockedURLs', { urls: ['*stats-page.js*'] });
+    try {
+      await boot({ seed: seed({ a: H('Read', { completedDates: [day(0)] }) }) }); await rows();
+      await ev(`location.hash = '#stats'`);
+      check('if the code cannot be fetched, the app says so instead of showing a broken page', await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Could not load Stats/.test(t.textContent))`, 8000));
+      check('and Home is unharmed', await ev(`(location.hash = '#home', true)`) && await waitFor(`document.getElementById('page-home').classList.contains('active') && !!document.querySelector('#page-home .habit-item')`, 4000));
+    } finally { await send('Network.setBlockedURLs', { urls: [] }); }
+    await ev(`location.hash = '#stats'`);
+    check('once it can be fetched, opening Stats again works', await statsDrawn());
+    noExceptions();
+  });
+
+  scenario('load: every file fetched on demand is also kept for offline use', async () => {
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
+    const src = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'firebase-messaging-sw.js'), 'utf8');
+    const lazy = [...new Set([...src.matchAll(/import\('\.\/([a-z-]+\.js\?v=[0-9]+)'\)/g)].map(m => '/' + m[1]))];
+    const missing = lazy.filter(f => !sw.includes(`'${f}'`));
+    check('app.js fetches its screens on demand', ['/stats-page.js?v=1', '/habit-page.js?v=1', '/palette.js?v=1'].every(f => lazy.includes(f)), JSON.stringify(lazy));
+    check('and the service worker keeps each of them with the version it belongs to', missing.length === 0, JSON.stringify(missing));
+    check('none of them is imported at start as well', !/^import [^\n]*(stats|habit-page|habit-history)[^\n]*$/m.test(src));
+  });
 };

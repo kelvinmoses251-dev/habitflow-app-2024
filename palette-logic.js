@@ -53,6 +53,8 @@ export function buildCommands(ctx = {}) {
     { id: 'theme', group: 'Actions', title: 'Switch between light and dark', keywords: 'theme appearance night mode' },
     { id: 'export', group: 'Actions', title: 'Export your data', keywords: 'download pdf csv spreadsheet report' },
     { id: 'install', group: 'Actions', title: 'Install the app', keywords: 'home screen add' },
+    { id: 'tour', group: 'Actions', title: 'Take the guided tour', keywords: 'help how to guide' },
+    { id: 'notices', group: 'Actions', title: 'Notifications', keywords: 'bell alerts milestones' },
     { id: 'shortcuts', group: 'Actions', title: 'Keyboard shortcuts', keywords: 'keys help cheat sheet' },
     { id: 'whats-new', group: 'Actions', title: 'What’s new', keywords: 'changes updates news' },
     { id: 'signout', group: 'Actions', title: 'Sign out', keywords: 'log out leave' },

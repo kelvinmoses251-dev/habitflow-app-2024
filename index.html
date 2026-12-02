@@ -66,6 +66,7 @@
   <link rel="modulepreload" href="onboarding.js?v=1" />
   <link rel="modulepreload" href="shortcuts.js?v=1" />
   <link rel="modulepreload" href="sync.js?v=1" />
+  <link rel="modulepreload" href="notices.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
@@ -476,6 +477,7 @@
     <div class="topnav-right">
       <button type="button" id="topnav-new" class="btn-primary topnav-new" aria-label="New habit (press N)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New habit</span><kbd aria-hidden="true">N</kbd></button>
       <button type="button" id="sync-btn" class="sync-btn" data-kind="saved" aria-label="Saved. Open sync details"><i class="sync-dot" aria-hidden="true"></i><span id="sync-label" class="sync-label">Saved</span></button>
+      <button type="button" id="notices-btn" class="btn-icon notices-btn" aria-label="Notifications" title="Notifications"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span id="notices-count" class="notices-count" hidden></span></button>
       <button type="button" id="palette-open" class="btn-icon" aria-label="Search and commands (Ctrl+K)" title="Search and commands"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" id="help-btn" class="btn-icon help-btn" aria-label="Take the guided tour" title="Guided tour"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
       <div class="avatar-wrap">
@@ -1281,6 +1283,20 @@
     <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results"></ul>
     <p id="palette-empty" class="palette-empty" role="status" hidden>Nothing matches. Try fewer letters.</p>
     <p class="palette-foot" aria-hidden="true"><kbd>Up</kbd><kbd>Down</kbd> to move <kbd>Enter</kbd> to choose <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+
+<!-- Notifications: milestones, level-ups, achievements, shield use and reminders that arrived while the app was open -->
+<div id="notices-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="notices-title">
+  <div class="dialog dialog-scroll">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="notices-title">Notifications</h2>
+    <ul id="notices-list" class="notices-list"></ul>
+    <p id="notices-empty" class="dialog-text" hidden>Nothing yet. Milestones, level-ups, achievements, shield use and reminders that arrive while the app is open are kept here, on this device.</p>
+    <div class="dialog-actions">
+      <button id="notices-clear" class="btn-secondary" type="button" hidden>Clear all</button>
+      <button id="notices-close" data-dismiss class="btn-secondary" type="button">Close</button>
+    </div>
   </div>
 </div>
 

@@ -27,6 +27,7 @@ import { longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, ca
 import * as statsPage from "./stats-page.js?v=1";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
 import { createSync, syncState } from "./sync.js?v=1";
+import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
 import { toCsv, reportModel } from "./stats-export.js?v=1";
 import { weekReview, focusChoices, focusProgress, withReview, story, suggestions } from "./stats-review.js?v=1";
@@ -165,6 +166,54 @@ try {
 // A Firestore write promise only resolves on SERVER acknowledgement, which never happens while offline, yet the
 // local cache has already applied the change and fired snapshots. So UI flows must not `await` writes:
 // hand them to this helper, which reports a real failure (e.g. permission denied) without blocking anything.
+// ── The notification centre ───────────────────────────────
+// Toasts and celebration cards pass; this keeps what they said. A bell in the top bar counts what has not been
+// looked at; it opens a list (newest first) of milestones, level-ups, achievements, shield use and reminders that
+// arrived while the app was open. Kept on this device only, the newest thirty, per account.
+let notices = [];
+const NOTICE_ICON = { milestone: 'flame', level: 'award', achievement: 'star', shield: 'shield', reminder: 'bell' };
+function drawNoticeCount() {
+  const badge = document.getElementById('notices-count'), n = unreadCount(notices);
+  if (!badge) return;
+  badge.hidden = n === 0;
+  badge.textContent = n > 9 ? '9+' : String(n);
+  document.getElementById('notices-btn').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
+}
+function loadNoticesFor(user) { notices = user ? loadNotices(localStorage, user.uid) : []; drawNoticeCount(); }
+function notify(kind, id, title, text = '') {
+  if (!currentUser) return;
+  const next = addNotice(notices, { id, kind, title, text, at: Date.now() });
+  if (next.length === notices.length && next[0] && notices[0] && next[0].id === notices[0].id) return;   // already recorded
+  notices = next;
+  saveNotices(localStorage, currentUser.uid, notices);
+  drawNoticeCount();
+}
+function openNotices() {
+  const list = document.getElementById('notices-list');
+  list.innerHTML = notices.map(n => `<li class="notice${n.read ? '' : ' is-new'}"><span class="notice-ic" aria-hidden="true"><svg class="icon"><use href="#i-${NOTICE_ICON[n.kind] || 'bell'}"/></svg></span>
+    <span class="notice-text"><strong>${escHtml(n.title)}</strong>${n.text ? `<span>${escHtml(n.text)}</span>` : ''}</span>
+    <time class="notice-when">${n.read ? '' : '<span class="sr-only">New. </span>'}${escHtml(noticeWhen(n.at))}</time></li>`).join('');
+  document.getElementById('notices-empty').hidden = notices.length > 0;
+  document.getElementById('notices-clear').hidden = notices.length === 0;
+  document.getElementById('notices-modal').classList.remove('hidden');
+  if (unreadCount(notices)) {                                         // seen now: the count goes, the "new" marks stay while it is open
+    notices = markAllRead(notices);
+    if (currentUser) saveNotices(localStorage, currentUser.uid, notices);
+    drawNoticeCount();
+  }
+  track('notices_opened');
+}
+document.getElementById('notices-btn')?.addEventListener('click', openNotices);
+document.getElementById('notices-close')?.addEventListener('click', () => document.getElementById('notices-modal').classList.add('hidden'));
+document.getElementById('notices-clear')?.addEventListener('click', () => {
+  notices = [];
+  if (currentUser) saveNotices(localStorage, currentUser.uid, notices);
+  drawNoticeCount();
+  document.getElementById('notices-list').innerHTML = '';
+  document.getElementById('notices-empty').hidden = false;
+  document.getElementById('notices-clear').hidden = true;
+});
+
 // ── Is everything saved? ──────────────────────────────────
 // The app never waits for a write, so it owes an honest answer to "did that save?". Every background write is
 // counted from the moment it is sent until the server acknowledges (or refuses) it. A status in the top bar says
@@ -330,6 +379,7 @@ function resetUserState() {
   moments.hideMoment();
   goalsPicked.clear(); goalsUnticked.clear();
   sync.reset();
+  notices = []; drawNoticeCount();
   userReviews = {}; reviewing = null; telling = null;
   statsLasting = { habits: null, today: '', year: null };
   ['milestone-modal', 'level-modal', 'achievements-modal', 'comeback-modal', 'recap-modal', 'review-modal', 'story-modal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
@@ -454,6 +504,7 @@ function updateAchievements() {
   if (known && !fresh.length) return;
   try { localStorage.setItem(key, JSON.stringify([...new Set([...(known || []), ...earned.map(a => a.id)])])); } catch (_) {}
   if (!fresh.length) return;
+  fresh.forEach(a => notify('achievement', `ach:${a.id}`, `Achievement earned: ${a.name}`, a.how || a.text || ''));
   // Said a moment later, so it follows the "Completed" toast (and its Undo) instead of jumping ahead of it
   const uid = currentUser.uid;
   setTimeout(() => {
@@ -500,6 +551,7 @@ function spawnFloatingXP(targetEl, amount = 25) {
 function showLevelUpModal(info) {
   const modal = document.getElementById('level-up-modal');
   if (!modal) return;
+  if (info && info.level) notify('level', `lvl:${info.level}`, `Level ${info.level} reached`, info.title || '');
   moments.queueDialog(modal, () => {                  // one celebration at a time: it waits for any card already up
     if (!currentUser) return false;
     playLevelUpSound();
@@ -599,6 +651,7 @@ function useShield(day) {
   userStreakShields = Math.max(0, userStreakShields - 1);
   userFrozenDates = [...userFrozenDates, day];
   userShieldUsedAt = Date.now();
+  notify('shield', `sh:${day}`, 'Streak shield used', `It covered ${formatDisplayDate(new Date(day + 'T12:00:00'))}, so your streak carried on.`);
   // Show the protected streak straight away (not only after the next habit write), and don't
   // treat "streak restored by a shield" as a level-up.
   previousMaxStreak = null;
@@ -1105,7 +1158,7 @@ function initRouter() {
 
 // ── Escape closes the top-most dialog (keyboard users were trapped in modals) ──
 const ESC_CLOSERS = [   // ordered top of the stack first
-  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
+  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
   ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
@@ -1488,6 +1541,7 @@ onAuthStateChanged(auth, async user => {
     currentUser = user;
     try { localStorage.setItem('habitly_returning', '1'); } catch (_) {}
     forgetLinkEmail(localStorage);
+    loadNoticesFor(user);
     showApp();
     syncVerifyBar();
     updateAvatars(user);
@@ -2900,6 +2954,8 @@ function runCommand(id, typed = '') {
   else if (id === 'export') openExportConfirmModal();
   else if (id === 'install') openInstall();
   else if (id === 'shortcuts') openShortcuts();
+  else if (id === 'tour') document.getElementById('help-btn').click();
+  else if (id === 'notices') openNotices();
   else if (id === 'whats-new') location.href = '/whats-new.html';
   else if (id === 'signout') document.getElementById('logout-btn').click();
   track('palette_command', { kind: kind || id });
@@ -3264,6 +3320,7 @@ function offerMilestone(habit, before, after) {
   const mine = seen[habit.id] && typeof seen[habit.id] === 'object' ? seen[habit.id] : {};
   if (typeof mine[m] === 'string' && mine[m] >= rules.shiftDay(today, -(m - 1))) return;   // already shown for this run
   seen[habit.id] = { ...mine, [m]: today };
+  notify('milestone', `m:${habit.id}:${m}:${today}`, `${m} days in a row`, habit.name || 'A habit');
   try { localStorage.setItem(milestonesKey(), JSON.stringify(seen)); } catch (_) {}
   track('milestone_reached', { days: m });
   moments.queueDialog(document.getElementById('milestone-modal'), () => {
@@ -4211,7 +4268,7 @@ if (messaging) {
   // App is open: show the reminder as a toast. Reminders are data-only (see scripts/reminder-logic.js).
   onMessage(messaging, ({ notification, data }) => {
     const body = (data && data.body) || notification?.body;
-    if (body) toast(body, 'info', 6000);
+    if (body) { toast(body, 'info', 6000); notify('reminder', `rem:${Date.now()}`, 'Reminder', String(body)); }
   });
 }
 

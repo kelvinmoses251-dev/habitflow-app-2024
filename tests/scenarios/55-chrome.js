@@ -83,4 +83,49 @@ module.exports = (scenario, c) => {
     check('each state has its own shape, not only its own colour', await ev(`(() => { const b = document.getElementById('sync-btn'), d = b.querySelector('.sync-dot'); const look = k => { b.dataset.kind = k; const s = getComputedStyle(d); return s.borderTopWidth + '|' + s.borderTopLeftRadius + '|' + (s.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'hollow' : 'solid'); }; const seen = ['saved', 'saving', 'problem'].map(look); b.dataset.kind = 'saved'; return new Set(seen).size === 3; })()`));
     noExceptions();
   });
+  // ── 80: an in-app notification centre ────────────────────
+  const run = (from, to) => { const out = []; for (let n = from; n <= to; n++) out.push(day(n)); return out; };
+  const bell = () => ev(`JSON.stringify({ label: document.getElementById('notices-btn').getAttribute('aria-label'), count: document.getElementById('notices-count').hidden ? '' : document.getElementById('notices-count').textContent.trim() })`).then(JSON.parse);
+  scenario('notices: a milestone is kept after its card has gone, and the bell counts what is new', async () => {
+    await boot({ seed: seed({ a: H('Read <b>10</b> pages', { completedDates: run(1, 6) }), b: H('Run', { order: 2 }) }) }); await rows(); await sleep(400);
+    check('with nothing to show, the bell is quiet', (await bell()).count === '' && (await bell()).label === 'Notifications');
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(350);
+    check('and its list says what will be kept here', (await visible('#notices-modal')) && (await visible('#notices-empty')) && /on this device/.test(await text('#notices-empty')) && !(await visible('#notices-clear')));
+    check('the dialog has a handle and a way out', await ev(`!!document.querySelector('#notices-modal .dialog > .sheet-handle') && !!document.querySelector('#notices-modal [data-dismiss]')`));
+    await ev(`document.getElementById('notices-close').click()`); await sleep(300);
+    await tick('a'); await sleep(2500);
+    check('reaching seven days in a row is counted on the bell', (await bell()).count !== '' && /new/.test((await bell()).label), JSON.stringify(await bell()));
+    await ev(`document.querySelectorAll('.modal:not(.hidden) [data-dismiss], .modal:not(.hidden) .btn-primary').forEach(b => b.click())`); await sleep(600);
+    await ev(`document.querySelectorAll('.modal:not(.hidden) [data-dismiss]').forEach(b => b.click())`); await sleep(400);
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(350);
+    const items = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#notices-list .notice')].map(n => ({ t: n.querySelector('strong').textContent, s: (n.querySelector('.notice-text span') || {}).textContent || '', w: n.querySelector('time').textContent.replace('New. ', '').trim(), isNew: n.classList.contains('is-new') })))`));
+    check('the list keeps the milestone, with the habit and the time', items.some(i => i.t === '7 days in a row' && i.s === 'Read <b>10</b> pages' && /^Today, \d\d:\d\d$/.test(i.w) && i.isNew), JSON.stringify(items));
+    check('a habit name is shown as text', !(await ev(`!!document.querySelector('#notices-list b')`)));
+    check('opening the list clears the count', (await bell()).count === '' && (await bell()).label === 'Notifications');
+    check('it is stored on this device, not in the account', (await ev(`(JSON.parse(localStorage.getItem('habitly_notices_u-test') || '[]')).length`)) >= 1 && !(await ev(`JSON.stringify(__mockDB)`)).includes('7 days in a row'));
+    await ev(`location.reload()`); await sleep(1500); await rows();
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(350);
+    check('it is still there after a reload, no longer marked new', await ev(`(() => { const n = [...document.querySelectorAll('#notices-list .notice')].find(x => /7 days in a row/.test(x.textContent)); return !!n && !n.classList.contains('is-new'); })()`));
+    await ev(`document.getElementById('notices-clear').click()`); await sleep(300);
+    check('Clear all empties it', (await ev(`document.querySelectorAll('#notices-list .notice').length`)) === 0 && (await visible('#notices-empty')) && (await ev(`localStorage.getItem('habitly_notices_u-test')`)) === '[]');
+    noExceptions();
+  });
+
+  scenario('notices: shield use is recorded, another account sees nothing, and the bar fits small phones', async () => {
+    await boot({ seed: seed({ a: H('Read', { completedDates: run(2, 8) }) }, {}, { streakShields: 1, shieldUsedAt: 0 }) }); await rows(); await sleep(600);
+    await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /use (the |a |your )?shield/i.test(x.textContent) && x.getClientRects().length); if (b) b.click(); })()`); await sleep(800);
+    await ev(`document.querySelectorAll('.modal:not(.hidden) [data-dismiss]').forEach(b => b.click())`); await sleep(300);
+    const stored = JSON.parse(await ev(`localStorage.getItem('habitly_notices_u-test') || '[]'`));
+    check('using a streak shield is recorded, with the day it covered', stored.some(n => n.kind === 'shield' && /covered/.test(n.text)), JSON.stringify(stored));
+    await ev(`localStorage.setItem('habitly_notices_someone-else', JSON.stringify([{ id: 'x', kind: 'level', title: 'Level 9 reached', text: '', at: Date.now(), read: false }]))`);
+    await ev(`location.reload()`); await sleep(1500); await rows();
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(350);
+    check('one account never sees another account\'s list', !/Level 9/.test(await text('#notices-list')));
+    await ev(`document.getElementById('notices-close').click()`); await sleep(300);
+    await size(320, 640); await sleep(300);
+    check('at 320px the top bar still fits, and the first habit is not pushed down', (await ev(`document.documentElement.scrollWidth <= innerWidth`)) && await ev(`(() => { const r = document.querySelector('.topnav').getBoundingClientRect(); return [...document.querySelectorAll('.topnav-right > *')].filter(e => e.getClientRects().length).every(e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1 && b.bottom <= r.bottom + 1; }); })()`));
+    await size(375, 667); await sleep(300);
+    check('at 375px the first habit row is still within 320px of the top', await ev(`document.querySelector('#page-home .habit-item').getBoundingClientRect().top <= 320`), String(await ev(`document.querySelector('#page-home .habit-item').getBoundingClientRect().top`)));
+    noExceptions();
+  });
 };

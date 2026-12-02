@@ -559,6 +559,22 @@ html.dialog-open { overflow: hidden; }
 .palette .sheet-handle { margin-top: var(--sp-2); }
 @media (pointer: coarse), (max-width: 640px) { .palette-foot { display: none; } .palette.dialog { margin-top: 0; } }
 
+/* The notification centre: a bell with a count, and the list it opens */
+.notices-btn { position: relative; }
+.notices-count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; color: var(--on-primary); background: var(--primary); border-radius: var(--r-full); }
+.notices-count[hidden], #notices-modal .dialog-actions > button[hidden], #notices-empty[hidden] { display: none; }
+.notices-list { list-style: none; margin: 0; padding: 0; }
+.notice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.notice-ic { width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted); background: var(--surface-2); border-radius: var(--r-md); }
+.notice.is-new .notice-ic { color: var(--primary-ink); background: var(--primary-soft); }
+.notice-ic .icon { width: 16px; height: 16px; }
+.notice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.notice-text strong { font-weight: 500; }
+.notice.is-new .notice-text strong { font-weight: 600; }
+.notice-text span { font-size: var(--fs-sm); color: var(--text-2); }
+.notice-when { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; padding-top: 2px; }
+@media (max-width: 359px) { .help-btn { display: none; } }      /* the narrowest phones: the tour is still in search */
+
 /* Is everything saved? A small status in the top bar. Shape as well as colour says which state it is. */
 .sync-btn { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-2); font: inherit; font-size: var(--fs-sm); color: var(--text-2); background: none; border: 0; border-radius: var(--r-md); cursor: pointer; }
 .sync-btn:hover { background: var(--surface-2); }

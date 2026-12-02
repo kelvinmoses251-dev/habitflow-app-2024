@@ -4306,7 +4306,16 @@ async function syncUserStats() {
 
 
 
+// The service worker starts the app from the device at once and fetches a newer version in the background. When
+// one is ready it says so here. Nothing reloads by itself: a reload is offered, and held back while a form is open.
+function showUpdateBar() { const bar = document.getElementById('update-bar'); if (bar) bar.hidden = false; }
+document.getElementById('update-later')?.addEventListener('click', () => { document.getElementById('update-bar').hidden = true; });
+document.getElementById('update-reload')?.addEventListener('click', () => {
+  if (document.querySelector('.modal:not(.hidden), #focus-view:not(.hidden)')) { toast('Finish or close what you have open first, then reload.', 'info', 5000); return; }
+  location.reload();
+});
 if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'habitly-update') { showUpdateBar(); track('update_ready'); } });
   navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(() => {});
 }
 

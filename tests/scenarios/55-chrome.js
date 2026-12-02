@@ -128,4 +128,29 @@ module.exports = (scenario, c) => {
     check('at 375px the first habit row is still within 320px of the top', await ev(`document.querySelector('#page-home .habit-item').getBoundingClientRect().top <= 320`), String(await ev(`document.querySelector('#page-home .habit-item').getBoundingClientRect().top`)));
     noExceptions();
   });
+  // ── 77: a "new version" prompt (the worker's side of it is in 99-service-worker.js) ─
+  const announce = () => ev(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'habitly-update' } }))`);
+  scenario('update: a new version is offered, never forced, and never over an open form', async () => {
+    await boot({ seed: seed(two()) }); await rows();
+    check('with nothing newer, no prompt is shown', !(await visible('#update-bar')));
+    await ev(`window.__stay = 1`);
+    await announce(); await sleep(400);
+    check('when one has been fetched, a line under the top bar says so', (await visible('#update-bar')) && /new version/i.test(await text('#update-bar')) && await ev(`document.getElementById('update-bar').getBoundingClientRect().top >= document.querySelector('.topnav').getBoundingClientRect().bottom - 1`));
+    await sleep(1500);
+    check('nothing reloads by itself', await ev(`window.__stay === 1`));
+    await ev(`document.getElementById('topnav-new').click()`); await sleep(500);
+    await ev(`document.getElementById('update-reload').click()`); await sleep(700);
+    check('Reload is held back while a form is open, and says why', (await ev(`window.__stay === 1`)) && await ev(`[...document.querySelectorAll('.toast')].some(t => /open first/.test(t.textContent))`));
+    await ev(`document.getElementById('habit-cancel').click()`); await sleep(400);
+    await size(320, 640); await sleep(300);
+    check('on the narrowest phone the line fits and its buttons are easy to hit', (await ev(`document.documentElement.scrollWidth <= innerWidth`)) && await ev(`[...document.querySelectorAll('#update-bar button')].every(b => b.getBoundingClientRect().height >= 44)`));
+    await ev(`document.getElementById('update-later').click()`); await sleep(200);
+    check('Later puts it away', !(await visible('#update-bar')) && await ev(`window.__stay === 1`));
+    await announce(); await sleep(300);
+    await ev(`document.getElementById('update-reload').click()`);
+    check('Reload, with nothing open, reloads', await waitFor(`window.__stay !== 1`, 8000));
+    await rows();
+    check('and the app comes back without the prompt', !(await visible('#update-bar')));
+    noExceptions();
+  });
 };

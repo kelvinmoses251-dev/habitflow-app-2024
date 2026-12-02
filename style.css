@@ -1740,6 +1740,13 @@ a.rate-row:hover { background: var(--row-hover); }
 .coach button[hidden] { display: none; }
 .coach.no-motion *, .coach.no-motion *::after { transition: none !important; animation: none !important; }
 
+/* Moving between Home, Stats and Profile: a short slide from the side the new place lies on */
+@keyframes page-in-fwd { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes page-in-back { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.page.page-in-fwd { animation: page-in-fwd .16s ease-out; }
+.page.page-in-back { animation: page-in-back .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .page.page-in-fwd, .page.page-in-back { animation: none; } }
+
 /* ── Responsive ─────────────────────────────────────── */
 @media (min-width: 768px) {
   .bottomnav { display: none; }

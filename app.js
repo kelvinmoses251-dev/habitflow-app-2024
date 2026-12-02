@@ -1040,19 +1040,36 @@ function initRouter() {
   const links  = document.querySelectorAll('.nav-link');
   const bnItems = document.querySelectorAll('.bn-item');
 
+  // Moving between places: the new page is shown at once and slides in a few pixels from the side it lies on
+  // (Home, then Stats, then Profile; a habit's page sits just right of Home). Short, once, and not at all under
+  // reduced motion or on the first screen.
+  const PLACE = { home: 0, habit: 0.5, stats: 1, profile: 2 };
+  let lastPage = null;
   function navigate(route) {
     const [name, ...rest] = String(route || 'home').split('/');
     const page = name || 'home', arg = rest.join('/');   // "habit/<id>": the page, and which habit
     pages.forEach(p => {
       const active = p.id === `page-${page}`;
       p.classList.toggle('active', active);
+      p.classList.remove('page-in-fwd', 'page-in-back');
     });
+    const from = lastPage;
+    lastPage = page;
     const tab = page === 'habit' ? 'home' : page;       // a habit's page belongs to Home
     links.forEach(l    => { const on = l.dataset.page === tab; l.classList.toggle('active', on); on ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'); });
     bnItems.forEach(b  => { const on = b.dataset.page === tab; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     habitPageRouted(page === 'habit', arg);
     if (page === 'stats')   renderStats();
     if (page === 'profile') renderProfile();
+    // The slide starts only now, once the page has been drawn, so it is seen even when drawing took a moment.
+    const incoming = document.getElementById(`page-${page}`);
+    if (incoming && from && from !== page && page in PLACE && from in PLACE && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      const cls = PLACE[page] >= PLACE[from] ? 'page-in-fwd' : 'page-in-back';
+      incoming.classList.add(cls);
+      const tidy = e => { if (e && e.target !== incoming) return; incoming.classList.remove(cls); incoming.removeEventListener('animationend', tidy); };
+      incoming.addEventListener('animationend', tidy);
+      setTimeout(tidy, 260);                                         // and in any case: the class never outlives the motion
+    }
   }
 
   window.addEventListener('hashchange', () => navigate(location.hash.replace('#', '')));

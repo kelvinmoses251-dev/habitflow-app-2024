@@ -64,6 +64,9 @@ function afterLoad(load, draw, what) {
 }
 import { createSounds, SOUND_THEMES, soundTheme } from "./sounds.js?v=1";
 import { initLook } from "./personalise.js?v=1";
+import * as region from "./region.js?v=1";
+// Regional settings (first day of the week, date format, clock) as kept on this device, before anything is drawn
+region.setRegion(region.readRegion(localStorage, navigator.language).region);
 watchDialogs();   // one behaviour for every dialog: focus, scroll lock, backdrop and drag dismissal
 
 // ── Firebase Init ────────────────────────────────────────
@@ -236,7 +239,7 @@ function openNotices() {
   const list = document.getElementById('notices-list');
   list.innerHTML = notices.map(n => `<li class="notice${n.read ? '' : ' is-new'}"><span class="notice-ic" aria-hidden="true"><svg class="icon"><use href="#i-${NOTICE_ICON[n.kind] || 'bell'}"/></svg></span>
     <span class="notice-text"><strong>${escHtml(n.title)}</strong>${n.text ? `<span>${escHtml(n.text)}</span>` : ''}</span>
-    <time class="notice-when">${n.read ? '' : '<span class="sr-only">New. </span>'}${escHtml(noticeWhen(n.at))}</time></li>`).join('');
+    <time class="notice-when">${n.read ? '' : '<span class="sr-only">New. </span>'}${escHtml(noticeWhen(n.at, Date.now(), noticeFmt))}</time></li>`).join('');
   document.getElementById('notices-empty').hidden = notices.length > 0;
   document.getElementById('notices-clear').hidden = notices.length === 0;
   document.getElementById('notices-modal').classList.remove('hidden');
@@ -341,7 +344,7 @@ enhanceSelect(document.getElementById('habit-category'), { iconFor: catChip });
 ['habit-frequency', 'habit-time', 'habit-times', 'habit-reminder', 'details-time'].forEach(id => enhanceSelect(document.getElementById(id)));
 // A habit may have its own reminder hour (0 to 23, local time). Anything else is "no reminder".
 const hasReminder = h => Number.isInteger(h?.reminderHour) && h.reminderHour >= 0 && h.reminderHour <= 23;
-const hourLabel = hour => `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`;
+const hourLabel = hour => region.fmtHour(hour);      // "7 am" or "07:00" (regional settings)
 
 // ── Starter packs (one-tap activation for empty accounts) ─
 const STARTER_PACKS = [
@@ -397,7 +400,7 @@ function getGreeting() {
 }
 
 function formatDisplayDate(date = new Date()) {
-  return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return region.fmtDate(date, { weekday: 'long', month: 'long' });
 }
 
 function getFirstName(user) {
@@ -762,8 +765,7 @@ const recapOfferOn = () => prefOn('habitly_recap');         // Profile: "Evening
 const recapOpen = () => { const m = document.getElementById('recap-modal'); return !!m && !m.classList.contains('hidden'); };
 function renderRecapSheet() {
   const today = todayStr();
-  const now = new Date(), part = o => now.toLocaleDateString('en', o);
-  document.getElementById('recap-title').textContent = `${part({ weekday: 'long' })} ${now.getDate()} ${part({ month: 'long' })}`;   // "Thursday 26 November", as the rest of the app writes dates
+  document.getElementById('recap-title').textContent = formatDisplayDate();   // "Thursday 26 November", as the rest of the app writes dates
   moments.renderRecap(document.getElementById('recap-body'), {
     recap: dayRecap(allHabits, today, { frozen: userFrozenDates || [] }), moods: MOODS,
     moodOf: h => moodOf(h, today),
@@ -919,7 +921,7 @@ async function renderStoryCanvas() {
   ctx.fillText('Habitly', M + 76, 160);
   ctx.textAlign = 'right';
   ctx.font = `500 28px ${FONT}`; ctx.fillStyle = MUTED;
-  ctx.fillText(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), W - M, 158);
+  ctx.fillText(region.fmtDate(new Date(), { month: 'long', year: true }), W - M, 158);
 
   // Identity
   ctx.textAlign = 'left';
@@ -1752,6 +1754,9 @@ function updateAvatars(user) {
         userFrozenDates = uData.frozenDates;
       }
       if (typeof uData.shieldUsedAt === 'number') userShieldUsedAt = uData.shieldUsedAt;
+      // Regional settings chosen on another device (or on this one, earlier) come with the account
+      const theirRegion = region.fromAccount(uData.region);
+      if (theirRegion && !region.sameRegion(theirRegion, region.getRegion())) useRegion(theirRegion);
       userReviews = uData.reviews && typeof uData.reviews === 'object' && !Array.isArray(uData.reviews) ? uData.reviews : {};
       statsLasting = { habits: null, today: '', year: null };
       if (location.hash === '#stats' && allHabits.length) renderStats();
@@ -2271,7 +2276,7 @@ const startsLabel = start => {
   const gap = rules.dayNumber(start) - rules.dayNumber(todayStr());
   const d = new Date(start + 'T12:00:00');
   if (gap === 1) return 'Starts tomorrow';
-  return 'Starts ' + (gap > 1 && gap < 7 ? d.toLocaleDateString('en', { weekday: 'long' }) : d.toLocaleDateString('en', { day: 'numeric', month: 'short' }));
+  return 'Starts ' + (gap > 1 && gap < 7 ? region.weekdayName(d.getDay()) : region.fmtDate(d));
 };
 const ASIDES = {
   rest: { icon: 'i-moon', say: n => `${n} habit${n === 1 ? ' rests' : 's rest'} today`, why: 'not due today', badge: h => scheduleLabel(rules.scheduleOn(h, todayStr())) },
@@ -2581,9 +2586,9 @@ function renderDayHeader() {
   const past = viewingPast(), today = todayStr();
   const shown = past ? new Date(past + 'T12:00:00') : new Date();
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set('today-title', past ? shown.toLocaleDateString('en-GB', { weekday: 'long' }) : 'Today');
+  set('today-title', past ? region.weekdayName(shown.getDay()) : 'Today');
   // Phones have room for a short date only
-  set('today-date', shown.toLocaleDateString('en-GB', phoneLayout.matches ? { weekday: past ? undefined : 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' }));
+  set('today-date', region.fmtDate(shown, phoneLayout.matches ? { weekday: past ? '' : 'short' } : { weekday: 'long', month: 'long' }));
   const prev = document.getElementById('day-prev'), next = document.getElementById('day-next');
   if (prev) prev.disabled = (past || today) <= shiftDay(today, -DAY_BROWSER_LIMIT);
   if (next) next.disabled = !past;
@@ -2710,9 +2715,9 @@ function renderWeekStrip() {
     const doneDaily = daily.filter(h => (h.completedDates || []).includes(key)).length;
     const anyDone = allHabits.some(h => (h.completedDates || []).includes(key));
     const state = daily.length && doneDaily === daily.length ? 'full' : anyDone ? 'some' : 'none';
-    const label = d.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' });
+    const label = region.fmtDate(d, { weekday: 'long' });
     const what = state === 'full' ? 'all habits done' : state === 'some' ? 'some habits done' : 'no habits done';
-    cells.push(`<div class="wk-day ${state}${n === 0 ? ' is-today' : ''}" data-day="${key}" role="img" aria-label="${escHtml(label)}: ${what}"><span class="wk-dot">${state === 'full' ? '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>' : ''}</span><span class="wk-lbl">${d.toLocaleDateString('en', { weekday: 'narrow' })}</span></div>`);
+    cells.push(`<div class="wk-day ${state}${n === 0 ? ' is-today' : ''}" data-day="${key}" role="img" aria-label="${escHtml(label)}: ${what}"><span class="wk-dot">${state === 'full' ? '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>' : ''}</span><span class="wk-lbl">${region.weekdayName(d.getDay(), 'narrow')}</span></div>`);
   }
   el.innerHTML = cells.join('');
 
@@ -2887,7 +2892,7 @@ function readDates() {
   if (endDate && endDate < (startDate || '')) return { error: [en, 'The end date cannot be before the start date.'] };
   return { startDate, endDate };
 }
-const shortDate = key => new Date(key + 'T12:00:00').toLocaleDateString('en', { day: 'numeric', month: 'short' });
+const shortDate = key => region.fmtDate(key);
 function datesLabel(startDate, endDate) {
   if (startDate && endDate) { const n = rules.dayNumber(endDate) - rules.dayNumber(startDate) + 1; return n > 0 ? `${n} day${n === 1 ? '' : 's'}` : 'Check the dates'; }
   if (startDate) return 'From ' + shortDate(startDate);
@@ -3638,7 +3643,7 @@ function renderArchive() {
   if (!items.length) { list.innerHTML = '<div class="deleted-empty">Nothing in the archive.</div>'; return; }
   list.innerHTML = items.map(h => {
     const n = (h.completedDates || []).length;
-    const when = h.archivedAt ? 'Archived ' + new Date(h.archivedAt).toLocaleDateString('en', { day: 'numeric', month: 'short' }) : 'Finished ' + shortDate(h.endDate);
+    const when = h.archivedAt ? 'Archived ' + region.fmtDate(new Date(h.archivedAt)) : 'Finished ' + shortDate(h.endDate);
     return `<div class="deleted-habit-item archive-item" data-id="${h.id}">
       <div class="deleted-habit-info">
         <span class="deleted-habit-name">${escHtml(h.name || '')}</span>
@@ -4041,6 +4046,44 @@ if (darkModeToggle) {
 // Accent colour, density and text size (personalise.js): kept on this device. Charts read their colours from the
 // page, so they are drawn again when the accent changes.
 initLook({ onChange: (_, what) => { if (what !== 'accent') return; renderHabits(); if (location.hash === '#stats') renderStats(); } });
+
+// ── Regional settings (region.js): first day of the week, date format, 12 or 24 hour clock ──
+// Kept on this device and mirrored to the account as the optional `region` field. Weeks are drawn from the chosen
+// day; they are still counted Monday to Sunday (see region.js).
+const noticeFmt = { time: d => region.fmtTime(d), date: (d, withYear) => region.fmtDate(d, { year: withYear }) };
+function drawRegionControls() {
+  const r = region.getRegion(), today = new Date();
+  const show = (name, value) => document.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach(i => { i.checked = i.value === String(value); });
+  show('week-start', r.weekStart); show('date-format', r.dateFormat); show('time-format', r.hour12 ? '12' : '24');
+  // Each date format is shown as today's date written that way
+  document.querySelectorAll('[data-date-example]').forEach(el => { el.textContent = region.fmtDate(today, { year: true }, { ...r, dateFormat: el.dataset.dateExample }); });
+  // The weekday chips of the habit form start on the same day, and its reminder hours use the same clock
+  const days = document.getElementById('schedule-days');
+  if (days) region.weekOrder().forEach(wd => { const chip = days.querySelector(`input[value="${wd}"]`)?.closest('label'); if (chip) days.appendChild(chip); });
+  const remind = document.getElementById('habit-reminder');
+  if (remind) { [...remind.options].forEach(o => { if (o.value !== '') o.textContent = region.fmtHour(+o.value); }); remind.value = remind.value; }   // setting the value redraws the button
+}
+function useRegion(next) {
+  region.setRegion(next);
+  region.saveRegion(localStorage, region.getRegion());
+  drawRegionControls();
+  // Everything on screen that shows a week, a date or a time is drawn again
+  statsLasting = { habits: null, today: '', year: null };
+  renderDayHeader();
+  renderHabits();
+  if (location.hash === '#stats') renderStats();
+  if (habitPageActive()) showHabitRoute(false);
+}
+drawRegionControls();
+document.querySelectorAll('input[name="week-start"], input[name="date-format"], input[name="time-format"]').forEach(input => input.addEventListener('change', () => {
+  if (!input.checked) return;
+  const r = region.getRegion();
+  if (input.name === 'week-start') r.weekStart = +input.value;
+  else if (input.name === 'date-format') r.dateFormat = input.value;
+  else r.hour12 = input.value === '12';
+  useRegion(r);
+  if (currentUser) backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), { region: region.getRegion() }, { merge: true }), 'save your regional settings', true);
+}));
 
 const soundToggle = document.getElementById('sound-toggle');
 if (soundToggle) {

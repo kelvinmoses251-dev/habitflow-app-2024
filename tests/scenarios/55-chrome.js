@@ -99,7 +99,7 @@ module.exports = (scenario, c) => {
     await ev(`document.querySelectorAll('.modal:not(.hidden) [data-dismiss]').forEach(b => b.click())`); await sleep(400);
     await ev(`document.getElementById('notices-btn').click()`); await sleep(350);
     const items = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#notices-list .notice')].map(n => ({ t: n.querySelector('strong').textContent, s: (n.querySelector('.notice-text span') || {}).textContent || '', w: n.querySelector('time').textContent.replace('New. ', '').trim(), isNew: n.classList.contains('is-new') })))`));
-    check('the list keeps the milestone, with the habit and the time', items.some(i => i.t === '7 days in a row' && i.s === 'Read <b>10</b> pages' && /^Today, \d\d:\d\d$/.test(i.w) && i.isNew), JSON.stringify(items));
+    check('the list keeps the milestone, with the habit and the time', items.some(i => i.t === '7 days in a row' && i.s === 'Read <b>10</b> pages' && /^Today, \d\d?:\d\d (am|pm)$/.test(i.w) && i.isNew), JSON.stringify(items));
     check('a habit name is shown as text', !(await ev(`!!document.querySelector('#notices-list b')`)));
     check('opening the list clears the count', (await bell()).count === '' && (await bell()).label === 'Notifications');
     check('it is stored on this device, not in the account', (await ev(`(JSON.parse(localStorage.getItem('habitly_notices_u-test') || '[]')).length`)) >= 1 && !(await ev(`JSON.stringify(__mockDB)`)).includes('7 days in a row'));

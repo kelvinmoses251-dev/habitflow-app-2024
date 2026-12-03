@@ -3,6 +3,8 @@
 // It only draws. app.js works out what is true (with motivation.js) and hands it over; nothing here reads habits,
 // saves anything, or decides a rule. Every piece of text that came from a person goes through esc().
 
+import * as region from './region.js?v=1';
+
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const icon = (name, cls = '') => `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const num = n => Number(n).toLocaleString('en');
@@ -13,7 +15,7 @@ export function dayName(day, today) {
   const diff = Math.round((at(today) - at(day)) / 86400000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  return new Date(at(day)).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return region.fmtDate(day, { weekday: 'short' });
 }
 // "Read", "Read and Run", "Read, Run and 2 more"
 export function nameList(names, max = 2) {

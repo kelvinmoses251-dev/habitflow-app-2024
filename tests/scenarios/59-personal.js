@@ -133,4 +133,138 @@ module.exports = (scenario, c) => {
     check('Default removes the mark and the saved value', (await attr('data-text')) === null && (await stored('habitly_text')) === null && (await root()) === 16);
     noExceptions();
   });
+  // ── Item 87: regional settings ─────────────────────────────
+  const wdOf = key => new Date(key + 'T00:00:00Z').getUTCDay();
+  const noteAt = (n, text) => ({ date: new Date(Date.now() - n * 864e5).toISOString(), text });
+  const regionHabits = () => ({
+    a: H('Read', { completedDates: run(1, 16), journals: [noteAt(1, 'Two chapters')] }),
+    b: H('Run', { order: 2, completedDates: run(8, 12), reminderHour: 19 }),
+    w: H('Gym', { order: 3, frequency: 'weekly', schedule: { type: 'times', times: 3 }, completedDates: [day(0)] }),
+  });
+  const R = (weekStart, dateFormat, hour12) => JSON.stringify({ weekStart, dateFormat, hour12 });
+  const lang = l => `Object.defineProperty(Navigator.prototype, 'language', { get: () => '${l}' }); Object.defineProperty(Navigator.prototype, 'languages', { get: () => ['${l}'] });`;
+  const account = () => ev(`JSON.stringify(JSON.parse(localStorage.getItem('mock_fb_db')).users['u-test'].region || null)`);
+  const openHabit = async id => { await ev(`location.hash = '#habit/${id}'`); await waitFor(`!!document.querySelector('#hp-calendar table')`, 8000); await sleep(400); };
+  const calHeads = () => ev(`[...document.querySelectorAll('#hp-calendar thead th .sr-only')].map(e => e.textContent).join(',')`);
+  const rowsText = () => ev(`JSON.stringify([...document.querySelectorAll('#page-home .habit-item')].map(r => r.innerText.replace(/\\s+/g, ' ').trim()))`);
+
+  scenario('region: with nothing chosen the week starts where the browser\'s language says; three settings sit in Region', async () => {
+    await boot({ seed: seed({ habitly_region: null }, regionHabits()), initScript: lang('en-US') }); await rows(); await go('profile');
+    check('Region is a settings group in the Settings card with a row each for week start, date format and time format', await ev(`(() => { const s = document.querySelector('#page-profile section.settings-group[data-group="region"]'); return !!s && !!s.querySelector('h3') && /Settings/.test(s.closest('.card').querySelector('.card-title').textContent) && ['week-start', 'date-format', 'time-format'].every(n => { const r = s.querySelector('input[name="' + n + '"]'); return !!r && !!r.closest('.setting-row').querySelector('.setting-label') && !!document.getElementById(r.closest('[role="radiogroup"]').getAttribute('aria-labelledby')); }); })()`));
+    check('three week starts, three date formats, two clocks', await ev(`[['week-start', 3], ['date-format', 3], ['time-format', 2]].every(([n, k]) => document.querySelectorAll('#page-profile input[name="' + n + '"]').length === k)`));
+    check('an American browser starts the week on Sunday', (await picked('week-start')) === '0', await picked('week-start'));
+    check('dates and the clock stay as the app has always written them', (await picked('date-format')) === 'dmy' && (await picked('time-format')) === '12');
+    check('the date formats are shown as today\'s date', await ev(`(() => { const t = [...document.querySelectorAll('[data-date-example]')].map(e => e.textContent); const y = new Date().getFullYear(); return t.length === 3 && /^\\d{1,2} [A-Z][a-z]{2} \\d{4}$/.test(t[0]) && /^[A-Z][a-z]{2} \\d{1,2}, \\d{4}$/.test(t[1]) && /^\\d{4}-\\d\\d-\\d\\d$/.test(t[2]) && t.every(x => x.includes(String(y))); })()`));
+    check('nothing is kept or sent until something is chosen', (await stored('habitly_region')) === null && (await account()) === 'null');
+    await openHabit('a');
+    check('so a month calendar starts on Sunday', (await calHeads()).startsWith('Sunday,Monday'), await calHeads());
+    await boot({ seed: seed({ habitly_region: null }, regionHabits()), initScript: lang('en-GB') }); await rows(); await go('profile');
+    check('a British browser starts the week on Monday', (await picked('week-start')) === '1', await picked('week-start'));
+    for (const w of [390, 320]) {
+      await size(w, 800); await sleep(250);
+      const small = await ev(`[...document.querySelectorAll('.settings-group[data-group="region"] label:has(input)')].map(l => l.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length`);
+      check(`${w}px: every choice is a 44px target and the page does not scroll sideways`, small === 0 && await fits(), small);
+    }
+    noExceptions();
+  });
+
+  scenario('region: the first day of the week changes how weeks are drawn, never how they are counted', async () => {
+    await boot({ seed: seed({}, regionHabits()) }); await rows(); await sleep(300);
+    const before = await rowsText();
+    check('the rows show a streak and a weekly target to compare', /16/.test(before) && /Gym/.test(before), before);
+    await openHabit('a');
+    const sumBefore = await text('#cal-sum'), streakBefore = await ev(`document.querySelector('#habit-body dl').innerText.replace(/\\s+/g, ' ')`);
+    check('by default a calendar runs Monday to Sunday', (await calHeads()) === 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday', await calHeads());
+    await go('profile'); await pick('week-start', '0');
+    check('choosing Sunday is kept on this device', JSON.parse(await stored('habitly_region')).weekStart === 0, await stored('habitly_region'));
+    check('and mirrored to the account as an optional field', (await account()) === R(0, 'dmy', true), await account());
+    await go('home'); await rows();
+    check('streaks and this week\'s target read exactly as before', (await rowsText()) === before, await rowsText());
+    await openHabit('a');
+    check('the calendar now runs Sunday to Saturday', (await calHeads()) === 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday', await calHeads());
+    check('and each column really is that day', await ev(`[...document.querySelectorAll('#hp-calendar tbody tr')].every(tr => [...tr.children].every((td, i) => !td.dataset.day || new Date(td.dataset.day + 'T00:00:00Z').getUTCDay() === i))`));
+    check('with the same count for the month and the same figures', (await text('#cal-sum')) === sumBefore && (await ev(`document.querySelector('#habit-body dl').innerText.replace(/\\s+/g, ' ')`)) === streakBefore, await text('#cal-sum'));
+    check('the weekday chart starts on Sunday', await ev(`(() => { const l = [...document.querySelectorAll('#hp-weekdays .bar-lbl')].map(e => e.textContent).join(''); return l === 'SMTWTFS'; })()`), await ev(`[...document.querySelectorAll('#hp-weekdays .bar-lbl')].map(e => e.textContent).join('')`));
+    const yearFirst = await ev(`document.querySelector('#hp-year .yc').dataset.day`);
+    check('the habit\'s year grid starts its columns on Sunday and ends with today\'s week', wdOf(yearFirst) === 0 && await ev(`[...document.querySelectorAll('#hp-year .year-col')].pop().querySelector('.is-today') !== null`), yearFirst);
+    await go('stats', 2000);
+    const heatFirst = await ev(`(document.querySelector('#heat .hc[data-day]') || { dataset: {} }).dataset.day || ''`);
+    check('the Stats year grid starts on Sunday too, and its rows are named to match', wdOf(heatFirst) === 0 && (await ev(`[...document.querySelectorAll('#heat .heat-days span')].map(s => s.textContent).filter(Boolean).join(',')`)) === 'Sun,Tue,Thu', heatFirst);
+    await go('home'); await rows();
+    await ev(`document.querySelector('#page-home .habit-item [data-action="edit"]').click()`); await sleep(500);
+    check('the weekday chips of the habit form start on Sunday', (await ev(`[...document.querySelectorAll('#schedule-days .day-chip span')].map(s => s.textContent).join(',')`)) === 'Sun,Mon,Tue,Wed,Thu,Fri,Sat');
+    await ev(`document.getElementById('habit-cancel').click()`); await sleep(400);
+    await go('profile'); await pick('week-start', '6');
+    await openHabit('a');
+    check('Saturday first works the same way', (await calHeads()).startsWith('Saturday,Sunday,Monday') && (await text('#cal-sum')) === sumBefore, await calHeads());
+    await go('home'); await rows();
+    check('and still nothing is counted differently', (await rowsText()) === before);
+    noExceptions();
+  });
+
+  scenario('region: dates are written in the chosen format, on Home, Stats and a habit\'s page', async () => {
+    await boot({ seed: seed({}, regionHabits()) }); await rows();
+    const D = new Date(day(0) + 'T12:00:00Z'), mon = D.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' }), dd = D.getUTCDate(), wk = D.toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
+    const iso = day(0);
+    check('by default: day then month', (await text('#today-date')).trim() === `${wk} ${dd} ${mon}`, await text('#today-date'));
+    await go('profile'); await pick('date-format', 'mdy');
+    check('the choice is kept and mirrored', JSON.parse(await stored('habitly_region')).dateFormat === 'mdy' && (await account()) === R(1, 'mdy', true), await account());
+    await go('home'); await rows();
+    check('Home writes month then day', (await text('#today-date')).trim() === `${wk}, ${mon} ${dd}`, await text('#today-date'));
+    check('and the week strip says its days that way', await ev(`document.querySelector('#week-strip .wk-day.is-today').getAttribute('aria-label').startsWith(${JSON.stringify(D.toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' }) + ', ' + mon + ' ' + dd + ':')})`), await ev(`document.querySelector('#week-strip .wk-day.is-today').getAttribute('aria-label')`));
+    await go('stats', 2000);
+    const from = new Date(day(6) + 'T12:00:00Z'), fm = from.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' });
+    const want = fm === mon ? `${mon} ${from.getUTCDate()} – ${dd}` : `${fm} ${from.getUTCDate()} – ${mon} ${dd}`;
+    check('Stats writes its range that way', (await text('#stats-range')).includes(want), `${await text('#stats-range')} / ${want}`);
+    await openHabit('a');
+    check('a calendar day is read out that way', await ev(`document.querySelector('#hp-calendar td.is-today').getAttribute('aria-label').startsWith(${JSON.stringify(D.toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' }) + ', ' + D.toLocaleDateString('en', { month: 'long', timeZone: 'UTC' }) + ' ' + dd)})`), await ev(`document.querySelector('#hp-calendar td.is-today').getAttribute('aria-label')`));
+    check('and a note is dated that way', /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d\d (am|pm)$/.test((await text('#details-journal-list time')).trim()), await text('#details-journal-list time'));
+    await go('profile'); await pick('date-format', 'ymd');
+    await go('home'); await rows();
+    check('year-month-day is written with numbers', (await text('#today-date')).trim() === `${wk} ${iso.slice(5)}`, await text('#today-date'));
+    await go('stats', 2000);
+    check('and in full where a range is given', (await text('#stats-range')).includes(`${day(6)} – ${iso}`), await text('#stats-range'));
+    noExceptions();
+  });
+
+  scenario('region: a 12 or 24 hour clock for reminder times, notes and notifications', async () => {
+    const notices = [{ id: 'n1', kind: 'reminder', title: 'Reminder', text: 'One habit left today.', at: Date.now() - 60000, read: true }];
+    await boot({ seed: seed({ 'habitly_notices_u-test': notices }, regionHabits()) }); await rows();
+    const badge = () => ev(`document.querySelector('.habit-item[data-id="b"] .remind-badge').textContent.replace(/\\s+/g, ' ').trim()`);
+    check('by default a reminder reads 7 pm', (await badge()) === 'Reminder at 7 pm', await badge());
+    await go('profile'); await pick('time-format', '24');
+    check('the choice is kept and mirrored', JSON.parse(await stored('habitly_region')).hour12 === false && (await account()) === R(1, 'dmy', false), await account());
+    await go('home'); await rows();
+    check('with a 24 hour clock it reads 19:00', (await badge()) === 'Reminder at 19:00', await badge());
+    await ev(`document.querySelector('.habit-item[data-id="b"] [data-action="edit"]').click()`); await sleep(500);
+    check('the form lists the hours that way', await ev(`(() => { const o = [...document.getElementById('habit-reminder').options].map(x => x.textContent.trim()); return o.length === 25 && o[0] === 'No reminder' && o[1] === '00:00' && o[8] === '07:00' && o[24] === '23:00'; })()`));
+    check('and shows the one chosen', (await text('#habit-remind-val')).trim() === '19:00' && /19:00/.test(await ev(`document.getElementById('habit-preview').innerText`)) && /19:00/.test(await ev(`document.getElementById('habit-reminder').nextElementSibling.textContent`)), await text('#habit-remind-val'));
+    await ev(`document.getElementById('habit-cancel').click()`); await sleep(400);
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(400);
+    check('a notification is timed that way', /^Today, \d\d:\d\d$/.test((await text('#notices-list .notice-when')).trim()), await text('#notices-list .notice-when'));
+    await ev(`document.getElementById('notices-close').click()`); await sleep(300);
+    await openHabit('a');
+    check('and so is a note', /, \d\d:\d\d$/.test((await text('#details-journal-list time')).trim()), await text('#details-journal-list time'));
+    await go('profile'); await pick('time-format', '12');
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(400);
+    check('back on a 12 hour clock a notification says am or pm', /^Today, \d{1,2}:\d\d (am|pm)$/.test((await text('#notices-list .notice-when')).trim()), await text('#notices-list .notice-when'));
+    await ev(`document.getElementById('notices-close').click()`); await sleep(300);
+    noExceptions();
+  });
+
+  scenario('region: the choice follows the account to another device; an old account is left alone', async () => {
+    await boot({ seed: seed({ habitly_region: null }, regionHabits(), { region: { weekStart: 0, dateFormat: 'mdy', hour12: false } }), initScript: lang('en-GB') }); await rows(); await sleep(400);
+    check('a device with nothing kept takes the account\'s settings', (await stored('habitly_region')) === R(0, 'mdy', false), await stored('habitly_region'));
+    check('and draws with them', (await ev(`document.querySelector('.habit-item[data-id="b"] .remind-badge').textContent`)).includes('19:00') && /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d/.test((await text('#today-date')).trim()), await text('#today-date'));
+    await go('profile');
+    check('Profile shows them as chosen', (await picked('week-start')) === '0' && (await picked('date-format')) === 'mdy' && (await picked('time-format')) === '24');
+    await ev(`window.__mockRemote('users', 'u-test', { region: { weekStart: 6, dateFormat: 'ymd', hour12: true } })`); await sleep(600);
+    check('a change made on another device arrives here', (await picked('week-start')) === '6' && (await picked('date-format')) === 'ymd' && (await picked('time-format')) === '12' && (await stored('habitly_region')) === R(6, 'ymd', true), await stored('habitly_region'));
+    await ev(`window.__mockRemote('users', 'u-test', { region: { weekStart: 4, dateFormat: '<img src=x onerror=window.__x=1>', hour12: 'no' } })`); await sleep(600);
+    check('a value that is not one of the choices is ignored', (await stored('habitly_region')) === R(6, 'ymd', true) && !(await ev(`!!window.__x`)), await stored('habitly_region'));
+    await boot({ seed: seed({}, regionHabits()) }); await rows(); await sleep(400);
+    check('an account that has never chosen is not written to', (await account()) === 'null', await account());
+    check('and keeps what this device had', JSON.parse(await stored('habitly_region')).weekStart === 1);
+    noExceptions();
+  });
 };

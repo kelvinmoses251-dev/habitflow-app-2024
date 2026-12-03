@@ -4,7 +4,7 @@
 // Pure: everything is worked out from the list of habits and a day. Nothing is stored here and nothing touches
 // the page. Unit tests: node --test tests/stats-review.test.js
 import * as rules from './habit-rules.js?v=7';
-import { spanTotals, wasOwed, wasDone, eachDay, shortDay, firstDay } from './stats.js?v=1';
+import { spanTotals, wasOwed, wasDone, eachDay, shortDay, longDay, firstDay } from './stats.js?v=1';
 
 const real = habits => (Array.isArray(habits) ? habits.filter(h => h && typeof h === 'object') : []);
 const nameOf = h => String(h.name == null ? '' : h.name);
@@ -94,7 +94,6 @@ export function withReview(reviews, key, entry) {
 //   year   this calendar year so far (in January: the year that just ended)
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
-const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const pad2 = n => String(n).padStart(2, '0');
 const monthStart = (y, m) => `${y}-${pad2(m)}-01`;                                  // m: 1 to 12
 const monthEnd = (y, m) => rules.shiftDay(m === 12 ? monthStart(y + 1, 1) : monthStart(y, m + 1), -1);
@@ -181,7 +180,7 @@ export function story(habits, kind, today) {
   }
 
   // 7. The fullest single day
-  if (fullest.n >= 2) add('busiest', 'One day stood out', plural(fullest.n, 'check-in'), `Your fullest day: ${DAY_SHORT[rules.weekdayOf(fullest.day)]} ${shortDay(fullest.day)}.`);
+  if (fullest.n >= 2) add('busiest', 'One day stood out', plural(fullest.n, 'check-in'), `Your fullest day: ${longDay(fullest.day)}.`);
 
   // 8. The whole of it on one slide (this is the one that can be saved as a picture)
   add('sum', span.title, sum.rate === null ? plural(sum.checkins, 'check-in') : `${sum.rate}%`,

@@ -66,6 +66,7 @@
   <link rel="modulepreload" href="notices.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
   <link rel="modulepreload" href="personalise.js?v=1" />
+  <link rel="modulepreload" href="region.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -964,6 +965,33 @@
                   <label class="day-chip"><input type="radio" name="text" value="default" checked><span>Default</span></label>
                   <label class="day-chip"><input type="radio" name="text" value="large"><span>Large</span></label>
                   <label class="day-chip"><input type="radio" name="text" value="larger"><span>Largest</span></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group" data-group="region" aria-labelledby="sg-region">
+              <h3 class="settings-group-title" id="sg-region">Region</h3>
+              <div class="setting-row setting-row-wrap" id="week-start-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="setting-label" id="week-start-label">Week starts on</span></div>
+                <div class="look-chips look-chips-3" role="radiogroup" aria-labelledby="week-start-label">
+                  <label class="day-chip"><input type="radio" name="week-start" value="1" checked><span>Monday</span></label>
+                  <label class="day-chip"><input type="radio" name="week-start" value="0"><span>Sunday</span></label>
+                  <label class="day-chip"><input type="radio" name="week-start" value="6"><span>Saturday</span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap" id="date-format-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-label" id="date-format-label">Date format</span></div>
+                <div class="look-chips look-chips-3" role="radiogroup" aria-labelledby="date-format-label">
+                  <label class="day-chip"><input type="radio" name="date-format" value="dmy" checked><span data-date-example="dmy">3 Dec 2026</span></label>
+                  <label class="day-chip"><input type="radio" name="date-format" value="mdy"><span data-date-example="mdy">Dec 3, 2026</span></label>
+                  <label class="day-chip"><input type="radio" name="date-format" value="ymd"><span data-date-example="ymd">2026-12-03</span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap" id="time-format-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="setting-label" id="time-format-label">Time format</span></div>
+                <div class="look-chips look-chips-2" role="radiogroup" aria-labelledby="time-format-label">
+                  <label class="day-chip"><input type="radio" name="time-format" value="12" checked><span>12-hour</span></label>
+                  <label class="day-chip"><input type="radio" name="time-format" value="24"><span>24-hour</span></label>
                 </div>
               </div>
             </section>

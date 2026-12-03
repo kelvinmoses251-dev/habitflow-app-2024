@@ -12,6 +12,7 @@
 // History is never re-judged: each past day is judged by the schedule that was in force on that day.
 import * as rules from './habit-rules.js?v=7';
 import { doneSet, owedOn, createdDay } from './habit-history.js?v=1';
+import * as region from './region.js?v=1';
 
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const pad2 = n => String(n).padStart(2, '0');
@@ -19,7 +20,8 @@ const real = habits => (Array.isArray(habits) ? habits.filter(h => h && typeof h
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const parts = day => day.split('-').map(Number);
-export const shortDay = (day, withYear = false) => { const [y, m, d] = parts(day); return `${d} ${MONTHS[m - 1]}${withYear ? ' ' + y : ''}`; };
+// "25 Nov" or "25 Nov 2026", in the date format chosen in the regional settings
+export const shortDay = (day, withYear = false) => region.fmtDate(day, { year: withYear });
 const firstOfMonth = (day, back = 0) => { const [y, m] = parts(day); const idx = y * 12 + (m - 1) - back; return `${Math.floor(idx / 12)}-${pad2((idx % 12) + 1)}-01`; };
 const daysBetween = (from, to) => rules.dayNumber(to) - rules.dayNumber(from) + 1;
 
@@ -63,11 +65,7 @@ export function periodRange(period, today, habits = []) {
     from = firstDay(habits, today);
     label = 'All time';
   }
-  const sameYear = from.slice(0, 4) === today.slice(0, 4), sameMonth = sameYear && from.slice(5, 7) === today.slice(5, 7);
-  const span = p === 'all' ? `Since ${shortDay(from, true)}`
-    : sameMonth ? `${parts(from)[2]} – ${shortDay(today)}`
-    : sameYear ? `${shortDay(from)} – ${shortDay(today)}`
-    : `${shortDay(from, true)} – ${shortDay(today, true)}`;
+  const span = p === 'all' ? `Since ${shortDay(from, true)}` : region.fmtRange(from, today);      // "19 – 25 Nov": the shared month or year is said once
   return { period: p, from, to: today, days: daysBetween(from, today), prev, label, prevLabel, span };
 }
 
@@ -162,7 +160,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const later = (a, b) => (a > b ? a : b), earlier = (a, b) => (a < b ? a : b);
 const lastOfMonth = day => rules.shiftDay(firstOfMonth(day, -1), -1);
-export const longDay = day => `${WEEKDAYS[rules.weekdayOf(day)]} ${shortDay(day)}`;
+export const longDay = (day, withYear = false) => region.fmtDate(day, { weekday: 'short', year: withYear });      // "Wed 25 Nov"
 
 // The period cut into the pieces a chart shows: days for a week or a month, calendar months for a year, and for
 // all time months (up to two years of them) or years. The first and last piece are cut to the period.
@@ -252,12 +250,12 @@ export function trend(habits, range) {
 }
 
 // ── The year, a square a day ───────────────────────────────
-// Fifty-three weeks, Monday to Sunday, the last one holding today. A day's level says how much of what was due
+// Fifty-three weeks, each starting on the chosen first day of the week, the last one holding today. A day's level says how much of what was due
 // got done: 0 nothing, 1 under a third, 2 under two thirds, 3 not quite all, 4 all of it (or something done on a
 // day nothing was due). Today is judged against everything due today, done or not.
 export function heatYear(habits, today) {
   const list = real(habits);
-  const start = rules.shiftDay(today, -((rules.weekdayOf(today) + 6) % 7) - 52 * 7);
+  const start = rules.shiftDay(today, -region.dayOfWeek(rules.weekdayOf(today)) - 52 * 7);
   const weeks = [], months = [];
   let active = 0, perfect = 0, days = 0, lastMonth = '';
   for (let w = 0; w < 53; w++) {
@@ -270,7 +268,7 @@ export function heatYear(habits, today) {
       days++; if (t.done) active++; if (due && t.doneOwed === due) perfect++;
       col.push({ day, future: false, today: day === today, level, owed: due, doneOwed: t.doneOwed, done: t.done });
     }
-    const month = col[6].day.slice(0, 7);                       // a column is labelled by the month its Sunday falls in
+    const month = col[6].day.slice(0, 7);                       // a column is labelled by the month its last day falls in
     if (month !== lastMonth) { months.push({ col: w, label: MONTHS[Number(month.slice(5)) - 1] }); lastMonth = month; }
     weeks.push(col);
   }
@@ -287,7 +285,7 @@ export function dayDetail(habits, day, today) {
     else if (wasOwed(h, day)) (day === today ? openNames : missedNames).push(name);
   }
   const t = dayTotals(habits, day, today);
-  return { day, long: `${longDay(day)} ${day.slice(0, 4)}`, owed: t.owed + t.open, doneOwed: t.doneOwed, done: t.done, doneNames, missedNames, openNames };
+  return { day, long: longDay(day, true), owed: t.owed + t.open, doneOwed: t.doneOwed, done: t.done, doneNames, missedNames, openNames };
 }
 
 // ── Personal records ───────────────────────────────────────
@@ -343,7 +341,7 @@ function recordsOf(habits, today, shields) {
   if (streak && streak.n >= 2) out.push({ id: 'streak', value: String(streak.n), unit: 'days', label: 'Longest streak', detail: streak.going ? `${streak.name}, and still going` : streak.name, fresh: streak.going });
 
   if (bestRun.n >= 2) out.push({ id: 'perfect', value: String(bestRun.n), unit: 'days', label: 'Longest run of perfect days', detail: `${shortDay(bestRun.from)} to ${shortDay(bestRun.to, true)}`, fresh: recent(bestRun.to) });
-  out.push({ id: 'day', value: String(bestDay.n), unit: bestDay.n === 1 ? 'check-in' : 'check-ins', label: 'Most in one day', detail: `${longDay(bestDay.day)} ${bestDay.day.slice(0, 4)}`, fresh: recent(bestDay.day) });
+  out.push({ id: 'day', value: String(bestDay.n), unit: bestDay.n === 1 ? 'check-in' : 'check-ins', label: 'Most in one day', detail: longDay(bestDay.day, true), fresh: recent(bestDay.day) });
   const [week, weekN] = most(weeks), [month, monthN] = most(months);
   out.push({ id: 'week', value: String(weekN), unit: weekN === 1 ? 'check-in' : 'check-ins', label: 'Best week', detail: `Week of ${shortDay(week, true)}`, fresh: recent(rules.shiftDay(week, 6)) || recent(week) });
   out.push({ id: 'month', value: String(monthN), unit: monthN === 1 ? 'check-in' : 'check-ins', label: 'Best month', detail: `${MONTHS_LONG[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, fresh: month === today.slice(0, 7) });

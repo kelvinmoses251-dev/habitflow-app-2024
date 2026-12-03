@@ -51,7 +51,7 @@ test('createSync: counts what is sent and not yet answered', async () => {
   const { createSync } = await load();
   let now = 1000, changes = 0;
   const sync = createSync(() => changes++, () => now);
-  assert.deepEqual(sync.snapshot(), { online: true, pending: 0, failed: 0, oldest: 0, lastSynced: NaN, now: 1000 });
+  assert.deepEqual(sync.snapshot(), { online: true, pending: 0, failed: 0, oldest: 0, lastSynced: NaN, older: -1, now: 1000 });
   const a = sync.begin(); now = 1500; const b = sync.begin(); now = 3000;
   assert.deepEqual([sync.snapshot().pending, sync.snapshot().oldest], [2, 2000]);
   a(true);
@@ -66,4 +66,30 @@ test('createSync: counts what is sent and not yet answered', async () => {
   assert.deepEqual([sync.snapshot().pending, sync.snapshot().failed, Number.isNaN(sync.snapshot().lastSynced)], [0, 0, true]);
   assert.ok(changes >= 8, 'every change is announced');
   assert.equal(sync.snapshot(false).online, false);
+});
+
+test('changes from an earlier visit or another tab are never reported as saved', async () => {
+  const { createSync, syncState } = await load();
+  let now = 1000;
+  const sync = createSync(() => {}, () => now);
+  const say = (online = true) => syncState(sync.snapshot(online));
+  assert.equal(say().kind, 'saved');
+  const done = sync.earlier();                                  // asked the database; no answer yet
+  assert.equal(say().kind, 'saving');
+  assert.match(say().detail, /earlier/);
+  assert.equal(say(false).kind, 'waiting', 'offline with earlier changes unsent is not just "Offline"');
+  now = 8000;
+  assert.equal(say().kind, 'waiting', 'unanswered for a while: waiting, with a retry');
+  assert.equal(say().retry, true);
+  const mine = sync.begin(); mine(true);                        // a write of this page's own is answered
+  assert.notEqual(say().kind, 'saved', 'the earlier ones are still out');
+  done();
+  assert.equal(say().kind, 'saved');
+  const first = sync.earlier(), second = sync.earlier();        // only the latest check counts
+  first();
+  assert.notEqual(say().kind, 'saved');
+  second();
+  assert.equal(say().kind, 'saved');
+  sync.earlier(); sync.reset();
+  assert.equal(say().kind, 'saved', 'signing out forgets it');
 });

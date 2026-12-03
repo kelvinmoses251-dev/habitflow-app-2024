@@ -587,7 +587,7 @@ html.dialog-open { overflow: hidden; }
 .sync-btn[data-kind="problem"] { color: var(--danger); }
 .sync-label { white-space: nowrap; }
 #sync-modal .dialog-actions > button[hidden] { display: none; }
-@media (max-width: 767px) { .sync-btn { padding: 0 var(--sp-1); min-width: 28px; justify-content: center; } .sync-label { display: none; } }
+@media (max-width: 767px) { .sync-btn { padding: 0; min-width: 44px; justify-content: center; } .sync-label { display: none; } }
 
 /* The list of keyboard shortcuts */
 .sc-list { display: grid; gap: var(--sp-5); }
@@ -1833,6 +1833,7 @@ a.rate-row:hover { background: var(--row-hover); }
 /* Wide screens: the top bar becomes a sidebar down the left edge, and Home gains a column for the week and month */
 @media (min-width: 1280px) {
   .app { --topnav-h: 0px; padding-left: var(--side-w); }
+  .toast-container { top: var(--sp-3); }                             /* no top bar to sit under */
   .topnav { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side-w); height: auto; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); padding: var(--sp-5) var(--sp-3) var(--sp-4); border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto; }
   .topnav-brand { padding: 0 var(--sp-2); }
   .topnav-links { flex-direction: column; gap: 2px; padding: 0; background: none; border-radius: 0; }

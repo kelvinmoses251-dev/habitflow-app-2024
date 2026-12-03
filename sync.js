@@ -30,11 +30,16 @@ export function syncState(s = {}) {
   const pending = Math.max(0, s.pending | 0), failed = Math.max(0, s.failed | 0), online = s.online !== false;
   const last = Number.isFinite(s.lastSynced) ? `Last synced ${agoWords(s.lastSynced, s.now)}.` : 'Not synced yet in this visit.';
   if (failed) return { kind: 'problem', label: `${changes(failed)} not saved`, detail: `The server refused ${failed === 1 ? 'a change' : changes(failed)}. Check what you changed last and make it again; you may need to sign in again.${pending ? ` ${changes(pending)} more ${pending === 1 ? 'is' : 'are'} still waiting.` : ''}`, retry: pending > 0, dismiss: true };
+  const older = Number.isFinite(s.older) && s.older >= 0;         // changes sent in an earlier visit or another tab are still unanswered
+  if (!online && !pending && older) return { kind: 'waiting', label: 'Changes waiting', detail: `You are offline. Changes made earlier are saved on this device and will be sent when you are back online. ${last}`, retry: true, dismiss: false };
   if (!online) return pending
     ? { kind: 'waiting', label: `${changes(pending)} waiting`, detail: `You are offline. ${pending === 1 ? 'It is' : 'They are'} saved on this device and will be sent when you are back online. ${last}`, retry: true, dismiss: false }
     : { kind: 'offline', label: 'Offline', detail: `You are offline. Anything you change is kept on this device and sent when you are back online. ${last}`, retry: true, dismiss: false };
   if (pending && (s.oldest || 0) >= SLOW_MS) return { kind: 'waiting', label: `${changes(pending)} waiting`, detail: `${pending === 1 ? 'A change has' : 'Some changes have'} not reached the server yet. ${pending === 1 ? 'It is' : 'They are'} saved on this device and will keep trying. ${last}`, retry: true, dismiss: false };
   if (pending) return { kind: 'saving', label: 'Saving', detail: `Sending ${changes(pending)}. ${last}`, retry: false, dismiss: false };
+  if (older) return s.older >= SLOW_MS
+    ? { kind: 'waiting', label: 'Changes waiting', detail: `Changes made earlier have not reached the server yet. They are saved on this device and will be sent as soon as it answers. ${last}`, retry: true, dismiss: false }
+    : { kind: 'saving', label: 'Saving', detail: `Sending changes made earlier. ${last}`, retry: false, dismiss: false };
   return { kind: 'saved', label: 'Saved', detail: `Everything is saved. ${last}`, retry: false, dismiss: false };
 }
 
@@ -42,7 +47,7 @@ export function syncState(s = {}) {
 // (refused). onChange fires on every change so the page can redraw.
 export function createSync(onChange = () => {}, now = () => Date.now()) {
   const sent = new Set();                                       // start times of writes still unanswered
-  let failed = 0, lastSynced = NaN;
+  let failed = 0, lastSynced = NaN, older = null;              // older: a check for earlier, uncounted writes is still out
   const api = {
     begin() {
       const mark = { at: now() };
@@ -53,13 +58,20 @@ export function createSync(onChange = () => {}, now = () => Date.now()) {
         onChange();
       };
     },
+    // Writes this page did not make (an earlier visit, another tab) may still be queued. Call when asking the
+    // database whether any are; call what it returns when it says none are left. Only the latest check counts.
+    earlier() {
+      const mark = { at: now() };
+      older = mark; onChange();
+      return () => { if (older !== mark) return; older = null; lastSynced = now(); onChange(); };
+    },
     synced() { lastSynced = now(); onChange(); },              // the server has answered a read
     clearFailed() { failed = 0; onChange(); },
-    reset() { sent.clear(); failed = 0; lastSynced = NaN; onChange(); },
+    reset() { sent.clear(); failed = 0; lastSynced = NaN; older = null; onChange(); },
     snapshot(online = true) {
       let oldest = 0;
       for (const m of sent) oldest = Math.max(oldest, now() - m.at);
-      return { online, pending: sent.size, failed, oldest, lastSynced, now: now() };
+      return { online, pending: sent.size, failed, oldest, lastSynced, older: older ? now() - older.at : -1, now: now() };
     },
   };
   return api;

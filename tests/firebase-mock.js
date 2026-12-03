@@ -72,6 +72,11 @@ const ack = v => {
 W.__mockFlush = () => { waiting.splice(0).forEach(send => send()); };
 export async function disableNetwork() { W.__mockRetries = (W.__mockRetries || 0) + 1; }
 export async function enableNetwork() { if (!W.__mockOffline) W.__mockFlush(); }
+// Resolves when nothing is queued. window.__mockEarlier pretends an earlier visit left writes unsent, until __mockEarlierDone().
+export function waitForPendingWrites() {
+  if (W.__mockEarlier) return new Promise(resolve => { W.__mockEarlierDone = () => { W.__mockEarlier = false; resolve(); }; });
+  return W.__mockOffline && waiting.length ? new Promise(resolve => waiting.push(resolve)) : Promise.resolve();
+}
 export const collection = (_db, name) => ({ kind: 'col', name });
 export const doc = (_db, name, id) => ({ kind: 'doc', name, id });
 export const where = (f, op, v) => ({ f, op, v });

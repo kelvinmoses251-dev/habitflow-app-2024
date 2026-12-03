@@ -79,7 +79,7 @@ module.exports = (scenario, c) => {
     check('clearing it returns to Saved', /^saved:/.test(await syncSays()));
     await ev(`document.getElementById('sync-close').click()`); await sleep(300);
     await size(320, 640); await sleep(300);
-    check('on a 320px phone the status is a small mark that does not crowd the bar', await ev(`(() => { const b = document.getElementById('sync-btn').getBoundingClientRect(); return b.width <= 44 && b.height >= 44 && document.documentElement.scrollWidth <= innerWidth && getComputedStyle(document.getElementById('sync-label')).display === 'none'; })()`));
+    check('on a 320px phone the status is a small mark that does not crowd the bar', await ev(`(() => { const b = document.getElementById('sync-btn').getBoundingClientRect(); return b.width >= 44 && b.width <= 48 && b.height >= 44 && document.documentElement.scrollWidth <= innerWidth && getComputedStyle(document.getElementById('sync-label')).display === 'none'; })()`));
     check('each state has its own shape, not only its own colour', await ev(`(() => { const b = document.getElementById('sync-btn'), d = b.querySelector('.sync-dot'); const look = k => { b.dataset.kind = k; const s = getComputedStyle(d); return s.borderTopWidth + '|' + s.borderTopLeftRadius + '|' + (s.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'hollow' : 'solid'); }; const seen = ['saved', 'saving', 'problem'].map(look); b.dataset.kind = 'saved'; return new Set(seen).size === 3; })()`));
     noExceptions();
   });

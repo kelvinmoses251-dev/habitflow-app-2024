@@ -176,7 +176,7 @@ module.exports = (scenario, c) => {
     await ev(`document.querySelector('.toast').dispatchEvent(new PointerEvent('pointerleave'))`); await sleep(1500);
     check('gone after you leave', (await toasts()) === 0);
     await raise('Where am I', 'info', 60000);
-    check('desktop: toasts are top right, under the top bar', await ev(`(() => { const t = document.querySelector('.toast').getBoundingClientRect(), n = document.querySelector('.topnav').getBoundingClientRect(); return document.documentElement.clientWidth - t.right <= 16 && t.top >= n.bottom; })()`));
+    check('desktop: toasts are top right, clear of the bar (which is a sidebar on a wide screen)', await ev(`(() => { const t = document.querySelector('.toast').getBoundingClientRect(), n = document.querySelector('.topnav').getBoundingClientRect(); return document.documentElement.clientWidth - t.right <= 16 && t.top >= 8 && t.top <= 80 && (t.top >= n.bottom || t.left >= n.right); })()`));
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     try {
       await raise('Quiet', 'success', 60000);

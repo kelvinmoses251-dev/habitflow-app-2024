@@ -10,7 +10,7 @@ import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, addDoc, query, where,
   onSnapshot, deleteDoc, doc, setDoc, updateDoc, getDoc,
-  arrayUnion, arrayRemove, getDocs, orderBy, limit, deleteField, increment, enableNetwork, disableNetwork
+  arrayUnion, arrayRemove, getDocs, orderBy, limit, deleteField, increment, enableNetwork, disableNetwork, waitForPendingWrites
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getMessaging, getToken, onMessage
@@ -211,13 +211,25 @@ function drawNoticeCount() {
   document.getElementById('notices-btn').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
 }
 function loadNoticesFor(user) { notices = user ? loadNotices(localStorage, user.uid) : []; drawNoticeCount(); }
-function notify(kind, id, title, text = '') {
+function notify(kind, id, title, text = '', at = Date.now()) {
   if (!currentUser) return;
-  const next = addNotice(notices, { id, kind, title, text, at: Date.now() });
+  const next = addNotice(notices, { id, kind, title, text, at });
   if (next.length === notices.length && next[0] && notices[0] && next[0].id === notices[0].id) return;   // already recorded
   notices = next;
   saveNotices(localStorage, currentUser.uid, notices);
   drawNoticeCount();
+}
+// Reminders shown while the app was closed: the service worker keeps them (firebase-messaging-sw.js keepReminder),
+// and they are moved into the list here, once, at sign-in and whenever the tab is returned to.
+async function collectReminders() {
+  if (!currentUser || !('caches' in window)) return;
+  try {
+    const c = await caches.open('habitly-meta'), r = await c.match('/__habitly-reminders');
+    if (!r) return;
+    const list = await r.json();
+    await c.delete('/__habitly-reminders');
+    (Array.isArray(list) ? list : []).forEach(m => { if (m && Number.isFinite(m.at)) notify('reminder', `rem:${m.at}`, 'Reminder', String(m.body || m.title || ''), m.at); });
+  } catch (_) { /* no cache storage, or nothing readable: nothing to collect */ }
 }
 function openNotices() {
   const list = document.getElementById('notices-list');
@@ -266,7 +278,14 @@ function drawSync() {
     document.getElementById('sync-clear').hidden = !st.dismiss;
   }
   clearTimeout(syncTick);                                             // "Saving" becomes "waiting" if no answer comes
-  if (snap.pending) syncTick = setTimeout(drawSync, 1500);
+  if (snap.pending || snap.older >= 0) syncTick = setTimeout(drawSync, 1500);
+}
+// Changes made in an earlier visit, or in another tab, sit in the database's own queue and not in this page's
+// count. Ask it whether anything is still waiting: at sign-in, on coming back online, on returning to the tab.
+function watchEarlierWrites() {
+  if (!currentUser) return;
+  const done = sync.earlier();
+  waitForPendingWrites(db).then(done, done);
 }
 function backgroundWrite(promise, what = 'save your changes', quiet = false) {
   const done = sync.begin();
@@ -1573,6 +1592,8 @@ onAuthStateChanged(auth, async user => {
     try { localStorage.setItem('habitly_returning', '1'); } catch (_) {}
     forgetLinkEmail(localStorage);
     loadNoticesFor(user);
+    collectReminders();
+    watchEarlierWrites();
     showApp();
     syncVerifyBar();
     updateAvatars(user);
@@ -1599,7 +1620,7 @@ function updateOnlineStatus(announce = false) {
   if (announce && !offline) toast('Back online. Syncing your changes', 'success');
 }
 window.addEventListener('offline', () => { updateOnlineStatus(); drawSync(); });
-window.addEventListener('online', () => { updateOnlineStatus(true); drawSync(); });
+window.addEventListener('online', () => { updateOnlineStatus(true); drawSync(); watchEarlierWrites(); });
 document.getElementById('sync-btn')?.addEventListener('click', () => { document.getElementById('sync-modal').classList.remove('hidden'); drawSync(); track('sync_details_opened'); });
 document.getElementById('sync-close')?.addEventListener('click', () => document.getElementById('sync-modal').classList.add('hidden'));
 document.getElementById('sync-clear')?.addEventListener('click', () => sync.clearFailed());
@@ -2534,7 +2555,7 @@ function checkDayRollover() {
   refreshShieldOffer(true);
   if (location.hash === '#stats') renderStats();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayRollover(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkDayRollover(); collectReminders(); watchEarlierWrites(); } });
 setInterval(checkDayRollover, 30000);
 
 // ── Day browser: look back at previous days (read-only) ───
@@ -2980,7 +3001,7 @@ function runCommand(id, typed = '') {
   }
   else if (id === 'new') quickAddHabit();
   else if (id === 'ideas') openLibrary();
-  else if (id === 'review') { location.hash = '#stats'; setTimeout(openReview, 120); }
+  else if (id === 'review') { location.hash = '#stats'; afterLoad(loadStats, () => setTimeout(openReview, 120), 'the review'); }
   else if (id === 'theme') { const t = document.getElementById('dark-mode-toggle'); if (t) t.click(); }
   else if (id === 'export') openExportConfirmModal();
   else if (id === 'install') openInstall();
@@ -3009,7 +3030,7 @@ document.addEventListener('keydown', e => {
   if ((e.key !== 'k' && e.key !== 'K') || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
   if (document.getElementById('app')?.classList.contains('hidden')) return;
   e.preventDefault();                                                // the browser's own Ctrl+K (address bar search) gives way
-  if (!document.getElementById('palette').classList.contains('hidden')) return;
+  if (somethingOpen()) return;                                       // a dialog (the palette included), the tour or Focus: left alone
   openCommandPalette();
 });
 // ── Keyboard shortcuts ────────────────────────────────────
@@ -3853,6 +3874,7 @@ function drawReview(moved = false) {
   if (moved) { document.querySelector('#review-modal .dialog').scrollTop = 0; document.getElementById('review-title').focus(); }
 }
 function openReview() {
+  if (!statsPage) { afterLoad(loadStats, openReview, 'the review'); return; }
   const review = weekReview(allHabits, todayStr());
   if (!review.any) return;
   reviewing = { review, step: 0, pause: new Set(), focus: '' };

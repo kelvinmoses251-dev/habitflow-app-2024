@@ -36,14 +36,26 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   if (payload.notification) return;
   const data = payload.data || {};
-  return self.registration.showNotification(data.title || 'Habitly', {
+  const kept = keepReminder(data);                                  // for the notification list in the app
+  return Promise.all([kept, self.registration.showNotification(data.title || 'Habitly', {
     body: data.body || 'You still have habits to complete today.',
     icon: '/icon-192.png',          // was '/icons/icon-192.png', which does not exist
     badge: '/icon-192.png',
     tag: 'habitly-reminder',        // one reminder at a time, not a pile
     data: { url: data.url || '/' }
-  });
+  })]);
 });
+
+// A reminder shown while the app is closed is also kept (the newest thirty, on this device) so the app can list it
+// in its notification centre the next time it is opened. Best effort: showing the reminder never waits on it.
+async function keepReminder(data) {
+  try {
+    const c = await caches.open('habitly-meta'), at = '/__habitly-reminders';
+    const r = await c.match(at), list = r ? await r.json() : [];
+    list.push({ title: String(data.title || 'Habitly').slice(0, 80), body: String(data.body || 'You still have habits to complete today.').slice(0, 240), at: Date.now() });
+    await c.put(at, new Response(JSON.stringify(list.slice(-30))));
+  } catch (_) { /* no cache storage: the reminder is still shown */ }
+}
 
 // Tapping a reminder should open (or focus) the app. There was no handler, so taps did nothing.
 self.addEventListener('notificationclick', (event) => {
@@ -95,7 +107,7 @@ async function hashOf(text) {
 // The files an index.html asks for: ours (with their ?v=), and the CDN ones.
 function filesOf(html) {
   const local = new Set(['/manifest.json', '/favicon.png', '/icon-192.png', '/icon-512.png',
-    '/fonts/inter-var-latin.woff2', '/fonts/instrument-serif-latin.woff2', '/fonts/instrument-serif-italic-latin.woff2', ...ON_DEMAND]);
+    '/fonts/inter-var-latin.woff2', '/fonts/instrument-serif-latin.woff2', '/fonts/instrument-serif-italic-latin.woff2', '/firebase-config.js', ...ON_DEMAND]);
   const remote = new Set(EXTRA_PRECACHE);
   for (const m of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     let u;
@@ -106,25 +118,36 @@ function filesOf(html) {
   }
   return { local, remote };
 }
-// Fetch one version of the app, whole, into its own cache. Best effort per file: one 404 must not fail the lot.
-// The page is stored as the server sent it, headers included.
-async function buildGeneration(res) {
+// A file of ours that comes back as a web page is one the host does not have (it answers anything with the page).
+const isPage = (u, r) => !/\.html?(\?|$)/.test(u) && /text\/html/.test(r.headers.get('Content-Type') || '');
+// Fetch one version of the app, whole, into its own cache. All or nothing: if the connection fails part way the
+// copy is thrown away, so a half-fetched version can never be started. A file the host does not have is left out.
+// The page itself is stored last (that marks the copy as whole), as the server sent it, headers included.
+async function buildGeneration(res, name) {
   const html = await res.clone().text();
-  const gen = await hashOf(html), cache = await caches.open(GEN_PREFIX + gen), cdn = await caches.open(CDN_CACHE);
+  const gen = name || await hashOf(html), cache = await caches.open(GEN_PREFIX + gen), cdn = await caches.open(CDN_CACHE);
+  if (await cache.match('/index.html')) return gen;                  // already whole
   const { local, remote } = filesOf(html);
+  const got = await Promise.all([...local].map(u => fetch(u, { cache: 'no-cache' })
+    .then(r => { if (!r || !r.ok) return false; return isPage(u, r) ? true : cache.put(u, r).then(() => true); })
+    .catch(() => false)));
+  await Promise.all([...remote].map(u => cdn.add(u).catch(() => {})));
+  if (got.includes(false)) { await caches.delete(GEN_PREFIX + gen); return ''; }
   await cache.put('/index.html', res);
-  await Promise.all([
-    ...[...local].map(u => fetch(u, { cache: 'no-cache' }).then(r => (r && r.ok ? cache.put(u, r) : null)).catch(() => {})),
-    ...[...remote].map(u => cdn.add(u).catch(() => {})),
-  ]);
   return gen;
 }
-async function precache() {
+// A generation is named "<hash of its page>", or "<hash>.<when>" when it was fetched again for a changed file.
+const baseOf = gen => String(gen || '').split('.')[0];
+// force: build and use a version even though one is recorded (its copy has gone missing).
+async function precache(force) {
   const res = await fetch('/index.html', { cache: 'no-cache' });
   if (!res.ok) return;
+  const current = force ? '' : await meta('current');
+  if (current && baseOf(current) === await hashOf(await res.clone().text())) return;
   const gen = await buildGeneration(res);
-  if (!(await meta('current'))) await meta('current', gen);          // the first visit: this is the version in use
-  else if (gen !== (await meta('current'))) await meta('pending', gen);
+  if (!gen) return;                                                  // a bad connection: nothing is kept rather than half an app
+  if (!current) { await meta('current', gen); await meta('checked', Date.now()); }   // the first visit: this is the version in use
+  else await meta('pending', gen);
 }
 // Which generations must be kept: the one in use, one waiting, and any an open tab started with.
 const tabGen = new Map();                                            // client id -> generation (also kept in the meta cache)
@@ -149,27 +172,57 @@ async function tidy(alsoClient) {
 async function shell(event) {
   let current = await meta('current');
   const pending = await meta('pending');
-  if (pending && pending !== current && await (await caches.open(GEN_PREFIX + pending)).match('/index.html')) {
-    current = await meta('current', pending);
-    await meta('pending', null);
-  }
+  if (pending && pending !== current && await (await caches.open(GEN_PREFIX + pending)).match('/index.html')) current = await meta('current', pending);
+  if (pending) await meta('pending', null);                          // used now, or its copy has gone: either way it is no longer waiting
   const hit = current ? await (await caches.open(GEN_PREFIX + current)).match('/index.html') : null;
-  if (!hit) return networkFirst(event.request);                      // a first visit, or the cache was cleared
+  if (!hit) {                                                        // a first visit on a bad connection, or the copy was cleared
+    event.waitUntil(precache(true).catch(() => {}));                 // fetch a whole one for next time
+    return networkFirst(event.request);
+  }
   const tab = event.resultingClientId || '';
   if (tab) { tabGen.set(tab, current); await meta('tab-' + tab, current); }
   event.waitUntil(lookForNewer(current).then(() => tidy(tab)).catch(() => {}));
   return hit;
 }
+const CHECK_EVERY_MS = 12 * 3600000;
+async function announce() {
+  (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ type: 'habitly-update' }));
+}
 async function lookForNewer(current) {
   try {
     const res = await fetch('/index.html', { cache: 'no-store' });
     if (!res.ok) return;
-    const gen = await hashOf(await res.clone().text());
-    if (gen === current || gen === (await meta('pending'))) return;
-    await buildGeneration(res);
-    await meta('pending', gen);
-    (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ type: 'habitly-update' }));
+    const base = await hashOf(await res.clone().text()), pending = await meta('pending');
+    if (base !== baseOf(current)) {                                  // a new page: a new release
+      if (pending && baseOf(pending) === base) return;               // already fetched, waiting for the next start
+      const gen = await buildGeneration(res);
+      if (!gen) return;                                              // could not be fetched whole: try again at the next start
+      await meta('pending', gen);
+      await meta('checked', Date.now());
+      return announce();
+    }
+    // The page is the same, but files it does not name by version may have changed (a fix to one screen's code).
+    // Twice a day at most, fetch the lot again (the browser revalidates, so unchanged files cost almost nothing)
+    // and compare. Only a real difference becomes a new version.
+    if (pending || Date.now() - Number((await meta('checked')) || 0) < CHECK_EVERY_MS) return;
+    await meta('checked', Date.now());
+    const again = await buildGeneration(res, base + '.' + Date.now().toString(36));
+    if (!again) return;
+    if (await sameFiles(current, again)) { await caches.delete(GEN_PREFIX + again); return; }
+    await meta('pending', again);
+    return announce();
   } catch (_) { /* offline: nothing newer to be had */ }
+}
+async function sameFiles(a, b) {
+  const ca = await caches.open(GEN_PREFIX + a), cb = await caches.open(GEN_PREFIX + b);
+  const ka = (await ca.keys()).map(r => r.url).sort(), kb = (await cb.keys()).map(r => r.url).sort();
+  if (ka.length !== kb.length || ka.some((u, i) => u !== kb[i])) return false;
+  for (const u of kb) {
+    const x = new Uint8Array(await (await ca.match(u)).arrayBuffer()), y = new Uint8Array(await (await cb.match(u)).arrayBuffer());
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  }
+  return true;
 }
 // One of the app's files: the copy that belongs to the version this tab started with, else the network.
 async function ownFile(event) {

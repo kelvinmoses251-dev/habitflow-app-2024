@@ -4379,6 +4379,17 @@ document.getElementById('update-reload')?.addEventListener('click', () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'habitly-update') { showUpdateBar(); track('update_ready'); } });
   navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(() => {});
+  // The message can be sent before this page is listening (a fast download, a slow start), so the page also looks
+  // for itself: a version still waiting a moment after start, or when the tab is returned to, is offered the same way.
+  const lookForWaitingUpdate = async () => {
+    try {
+      if (!('caches' in window) || !document.getElementById('update-bar').hidden) return;
+      const waiting = await (await caches.open('habitly-meta')).match('/__habitly-pending');
+      if (waiting && (await waiting.text())) showUpdateBar();
+    } catch (_) { /* no cache storage here: the message is the only way */ }
+  };
+  setTimeout(lookForWaitingUpdate, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lookForWaitingUpdate(); });
 }
 
 // ── Details & Journal ────────────────────────────────────

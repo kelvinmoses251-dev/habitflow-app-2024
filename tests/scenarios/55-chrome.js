@@ -201,4 +201,16 @@ module.exports = (scenario, c) => {
     check('and the service worker keeps each of them with the version it belongs to', missing.length === 0, JSON.stringify(missing));
     check('none of them is imported at start as well', !/^import [^\n]*(stats|habit-page|habit-history)[^\n]*$/m.test(src));
   });
+  scenario('update: a version that finished downloading before the page was listening is still offered', async () => {
+    await boot({ seed: seed(two()) }); await rows();
+    check('with nothing waiting, no prompt', !(await visible('#update-bar')));
+    await ev(`(async () => { const c = await caches.open('habitly-meta'); await c.put('/__habitly-pending', new Response('newer')); })()`);
+    await ev(`document.dispatchEvent(new Event('visibilitychange'))`);
+    check('coming back to the tab finds the waiting version and offers it', await waitFor(`!document.getElementById('update-bar').hidden`, 4000));
+    await ev(`document.getElementById('update-later').click()`);
+    await ev(`location.reload()`); await sleep(1500); await rows();
+    check('and so does a start, a moment after the page has drawn', await waitFor(`!document.getElementById('update-bar').hidden`, 8000));
+    await ev(`(async () => { await caches.delete('habitly-meta'); })()`);
+    noExceptions();
+  });
 };

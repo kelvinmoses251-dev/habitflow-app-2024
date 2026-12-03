@@ -45,7 +45,9 @@ module.exports = (scenario, c) => {
     // Since batch 9 the question is asked in the app's own dialog (account.js), which also confirms who you are
     await ev(`document.getElementById('delete-account-btn').click(); 0`);
     await waitFor(`!document.getElementById('account-modal').classList.contains('hidden')`, 6000); await sleep(300);
-    return ev(`document.getElementById('account-save').click(); 0`);
+    await ev(`document.getElementById('account-save').click(); 0`);
+    // The deletion (or its refusal) takes a moment on a busy machine: wait for one or the other to show
+    await waitFor(`!__mockAuth.currentUser || !!document.querySelector('.toast') || /\S/.test((document.querySelector('#account-modal [role="alert"]') || {}).textContent || '')`, 6000).catch(() => {});
   };
   const state = async () => JSON.parse(await ev(`JSON.stringify({ h: Object.keys(__mockDB.habits || {}), u: Object.keys(__mockDB.users || {}), user: !!__mockAuth.currentUser })`));
   const habits = () => ({ a: habit(), trashed: habit({ deletedAt: Date.now() }), other: habit({ userId: 'someone-else' }) });

@@ -29,14 +29,14 @@ module.exports = (scenario, c) => {
     check('no accent, density or text size is set', (await attr('data-accent')) === null && (await attr('data-density')) === null && (await attr('data-text')) === null);
     check('the page text is still 16px at its root', (await ev(`getComputedStyle(document.documentElement).fontSize`)) === '16px');
     await go('profile');
-    check('Appearance is a settings group inside the Settings card, straight after its last row', await ev(`(() => { const s = document.querySelector('#page-profile section.settings-group[data-group="appearance"]'); return !!s && !!s.closest('.card') && /Settings/.test(s.closest('.card').querySelector('.card-title').textContent) && s.previousElementSibling.matches('.setting-row, .settings-group') && !!s.querySelector('h3'); })()`));
+    check('the three choices sit in the Appearance section of Settings, under dark mode', await ev(`(() => { const all = document.querySelectorAll('#page-profile section.settings-group[data-group="appearance"]'); const s = all[0]; return all.length === 1 && !!s.closest('#settings') && s.querySelector('h3').textContent.trim() === 'Appearance' && !!s.querySelector('#dark-mode-toggle') && ['accent-row'].every(id => s.contains(document.getElementById(id))) && ['accent', 'density', 'text'].every(n => s.contains(document.querySelector('input[name="' + n + '"]'))); })()`));
     check('it has a row each for accent, density and text size', await ev(`['accent', 'density', 'text'].every(n => { const r = document.querySelector('.settings-group[data-group="appearance"] input[name="' + n + '"]'); return !!r && !!r.closest('.setting-row') && !!r.closest('.setting-row').querySelector('.setting-label'); })`));
     check('each is a named group of radio buttons, every choice with a name', await ev(`['accent', 'density', 'text'].every(n => { const g = document.querySelector('input[name="' + n + '"]').closest('[role="radiogroup"]'); return !!g && !!document.getElementById(g.getAttribute('aria-labelledby')) && [...g.querySelectorAll('input')].every(i => i.closest('label').textContent.trim().length > 2); })`));
     check('the defaults are shown as chosen', (await picked('accent')) === 'indigo' && (await picked('density')) === 'comfortable' && (await picked('text')) === 'default');
     check('six accents, two densities, four text sizes', await ev(`[['accent', 6], ['density', 2], ['text', 4]].every(([n, k]) => document.querySelectorAll('#page-profile input[name="' + n + '"]').length === k)`));
     for (const w of [390, 320]) {
       await size(w, 800); await sleep(250);
-      const small = await ev(`[...document.querySelectorAll('.settings-group[data-group="appearance"] label:has(input)')].map(l => l.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length`);
+      const small = await ev(`[...document.querySelectorAll('.settings-group[data-group="appearance"] label:has(input[type="radio"])')].map(l => l.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length`);
       check(`${w}px: every choice is a 44px target and the page does not scroll sideways`, small === 0 && await fits(), small);
     }
     noExceptions();
@@ -287,7 +287,7 @@ module.exports = (scenario, c) => {
     check('an untouched device has no high contrast', (await attr('data-contrast')) === null);
     await go('profile');
     const group = `#page-profile section.settings-group[data-group="accessibility"]`;
-    check('Profile has an Accessibility group', await visible(group) && (await text(`${group} .settings-group-title`)).trim() === 'Accessibility');
+    check('Profile has an Accessibility group', await visible(group) && (await text(`${group} h3`)).trim() === 'Accessibility');
     check('with two named switches', await ev(`['contrast-toggle', 'motion-toggle'].every(id => { const el = document.getElementById(id); return el && el.type === 'checkbox' && el.closest(${JSON.stringify(group)}) && (el.getAttribute('aria-label') || '').length > 3; })`));
     check('both off', !(await on('contrast-toggle')) && !(await on('motion-toggle')));
     const before = await lowest();

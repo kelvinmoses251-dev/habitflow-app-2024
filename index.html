@@ -62,6 +62,7 @@
   <link rel="modulepreload" href="sync.js?v=1" />
   <link rel="modulepreload" href="notices.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
+  <link rel="modulepreload" href="profile-summary.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -837,18 +838,35 @@
         <h1 class="page-title">Profile</h1>
 
         <div class="card profile-hero">
-          <div class="profile-ava-wrap" id="ava-upload-trigger">
-            <img id="profile-avatar" class="profile-ava hidden" src="" alt="Profile" />
-            <span id="profile-initials" class="profile-ava-initials hidden"></span>
-            <div class="ava-overlay"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></div>
-          </div>
+          <button type="button" class="profile-ava-wrap" id="ava-upload-trigger" aria-label="Change your picture">
+            <img id="profile-avatar" class="profile-ava hidden" src="" alt="" />
+            <span id="profile-initials" class="profile-ava-initials hidden" aria-hidden="true"></span>
+            <span class="ava-overlay" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></span>
+          </button>
           <input type="file" id="ava-upload-input" accept="image/*" class="hidden" />
           <div class="profile-id">
             <h2 id="profile-name">Loading</h2>
-            <p id="profile-badge-name" class="profile-tier"></p>
             <p id="profile-email" class="profile-email"></p>
+            <p id="profile-since" class="profile-since">Member since <span id="s-member-since"></span></p>
+            <div class="profile-rank">
+              <button id="open-level-profile" class="profile-level" type="button"><svg class="icon" aria-hidden="true"><use href="#i-award"/></svg><span id="s-level-rank">Level 1 · Starter</span><span class="sr-only">. Open your level page</span></button>
+              <span id="profile-badge-name" class="profile-tier"></span>
+            </div>
           </div>
         </div>
+
+        <!-- The summary: what the account has done so far. The numbers come from profile-summary.js. -->
+        <section id="profile-summary" class="card profile-summary" aria-labelledby="profile-summary-title">
+          <h2 class="card-title" id="profile-summary-title">Summary</h2>
+          <dl class="ps-grid">
+            <div class="ps-tile"><dt class="ps-label"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Active habits</dt><dd><span id="ps-active" class="ps-value">0</span><span id="ps-active-sub" class="ps-sub"></span></dd></div>
+            <div class="ps-tile"><dt class="ps-label"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg>Best streak</dt><dd><span id="ps-best" class="ps-value">0</span><span id="ps-best-sub" class="ps-sub"></span></dd></div>
+            <div class="ps-tile"><dt class="ps-label"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Total check-ins</dt><dd><span id="ps-checkins" class="ps-value">0</span><span id="ps-checkins-sub" class="ps-sub"></span></dd></div>
+            <div class="ps-tile"><dt class="ps-label"><svg class="icon" aria-hidden="true"><use href="#i-trend-up"/></svg>XP</dt><dd><span id="ps-xp" class="ps-value">0</span><span id="ps-xp-sub" class="ps-sub"></span></dd></div>
+            <div class="ps-tile"><dt class="ps-label"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Streak shields</dt><dd><span id="ps-shields" class="ps-value">0</span><span id="s-streak-shields" class="ps-sub"></span></dd></div>
+          </dl>
+          <button id="open-achievements" class="ps-more" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span class="ps-more-label">Achievements</span><span class="ps-more-val"><span id="s-achievements">0 of 18</span><span class="sr-only"> earned. Open your achievements</span></span><svg class="icon ps-more-go" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+        </section>
 
         <div class="card">
           <h2 class="card-title">Settings</h2>
@@ -937,30 +955,6 @@
         <div class="card">
           <h2 class="card-title">Account</h2>
           <div class="settings-list">
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-shield"/></svg><span class="setting-label">Streak shields</span></div>
-              <span id="s-streak-shields" class="setting-val">1 active</span>
-            </div>
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-award"/></svg><span class="setting-label">Level</span></div>
-              <button id="open-level-profile" class="btn-link" type="button"><span id="s-level-rank">Level 1 · Starter</span><span class="sr-only">. Open your level page</span></button>
-            </div>
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-star"/></svg><span class="setting-label">Achievements</span></div>
-              <button id="open-achievements" class="btn-link" type="button"><span id="s-achievements">0 of 18</span><span class="sr-only"> earned. Open your achievements</span></button>
-            </div>
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-trend-up"/></svg><span class="setting-label">Total XP</span></div>
-              <span id="s-total-xp" class="setting-val">0 XP</span>
-            </div>
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-target"/></svg><span class="setting-label">Habits created</span></div>
-              <span id="s-habit-count" class="setting-val">0</span>
-            </div>
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="setting-label">Member since</span></div>
-              <span id="s-member-since" class="setting-val"></span>
-            </div>
             <div class="setting-row">
               <div class="setting-left"><svg class="icon setting-icon danger" aria-hidden="true"><use href="#i-alert"/></svg><span class="setting-label danger">Delete account</span></div>
               <button id="delete-account-btn" class="btn-link danger" type="button" title="Delete account">Delete</button>

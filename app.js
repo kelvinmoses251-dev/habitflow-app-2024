@@ -24,6 +24,7 @@ import * as moments from "./moments.js?v=1";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
 import { createSync, syncState } from "./sync.js?v=1";
 import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=1";
+import { profileSummary, memberSince, initials as initialsOf } from "./profile-summary.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
 
 // ── Loaded when first needed ──────────────────────────────
@@ -449,7 +450,7 @@ function resetUserState() {
   habitsLoaded = false;
   currentDetailsHabitId = null; habitRouteId = null; document.title = BASE_TITLE;    // nothing of this account's is left on show
   habitsFresh = false; clearTimeout(freshTimer); freshTimer = 0;
-  achievementsMemo = null; stretchMemo = null;
+  achievementsMemo = null; stretchMemo = null; summaryMemo = null;
   previousMaxStreak = null;
 }
 
@@ -510,7 +511,7 @@ function updateXPUI() {
   if (barEl) barEl.style.width = `${info.progressPct}%`;
   // Profile rows
   set('s-level-rank', `Level ${info.level} · ${info.title}`);
-  set('s-total-xp', `${info.totalXP.toLocaleString()} XP`);
+  drawProfileSummary();
   document.getElementById('open-level')?.setAttribute('aria-label', `Level ${info.level}, ${info.title}. Open your level page`);
   if (levelPageOpen()) renderLevelPage();
   updateAchievements();
@@ -650,9 +651,11 @@ async function addXP(amount, targetEl = null) {
 function updateStreakShieldUI() {
   const shieldCount = document.getElementById('greeting-shield-count');
   if (shieldCount) shieldCount.textContent = userStreakShields;
+  const psShields = document.getElementById('ps-shields');
+  if (psShields) psShields.textContent = String(Math.max(0, userStreakShields));
   const sShields = document.getElementById('s-streak-shields');
   if (sShields) {
-    if (userStreakShields > 0) sShields.textContent = `${userStreakShields} active`;
+    if (userStreakShields > 0) sShields.textContent = 'Each covers one missed day';
     else {
       const usedAt = userShieldUsedAt || (userFrozenDates.length ? new Date([...userFrozenDates].sort().pop() + 'T12:00:00').getTime() : Date.now());
       const days = Math.max(1, Math.ceil((usedAt + SHIELD_RECHARGE_MS - Date.now()) / 86400000));
@@ -1730,9 +1733,7 @@ function updateAvatars(user) {
   const profAva = document.getElementById('profile-avatar');
   const profInit= document.getElementById('profile-initials');
 
-  const name = user.displayName || '';
-  const parts = name.trim().split(' ');
-  const initials = (parts[0]?.[0] || '') + (parts[1]?.[0] || '');
+  const initials = initialsOf(user.displayName, user.email);
 
   userProfileUnsubscribe = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
     let photoURL = user.photoURL;
@@ -1774,7 +1775,7 @@ function updateAvatars(user) {
     } else {
       [navAva, profAva].forEach(el => el.classList.add('hidden'));
       [navInit, profInit].forEach(el => {
-        el.textContent = initials.toUpperCase() || '?';
+        el.textContent = initials;
         el.classList.remove('hidden');
       });
     }
@@ -4008,11 +4009,31 @@ function renderProfile() {
   if (!currentUser) return;
   document.getElementById('profile-name').textContent = currentUser.displayName || 'Anonymous';
   document.getElementById('profile-email').textContent = currentUser.email;
-  document.getElementById('s-habit-count').textContent = allHabits.length;
-  const since = new Date(currentUser.metadata.creationTime);
-  document.getElementById('s-member-since').textContent = since.toLocaleDateString('en', { month: 'short', year: 'numeric' });
+  const since = memberSince(currentUser.metadata && currentUser.metadata.creationTime);
+  document.getElementById('s-member-since').textContent = since;
+  document.getElementById('profile-since').hidden = !since;
   updateXPUI();
   updateStreakShieldUI();
+}
+// The summary tiles. The numbers are profile-summary.js's; they are worked out again only when what they are made
+// from has changed, and only while Profile is the page on show. A habit's name is set as text.
+let summaryMemo = null;
+function drawProfileSummary() {
+  if (!currentUser || location.hash !== '#profile') return;
+  const today = todayStr(), m = summaryMemo;
+  if (!m || m.habits !== allHabits || m.today !== today || m.frozen !== userFrozenDates || m.xp !== currentUserXP) {
+    summaryMemo = { habits: allHabits, today, frozen: userFrozenDates, xp: currentUserXP, s: profileSummary(allHabits, { today, frozen: userFrozenDates, xp: currentUserXP }) };
+  }
+  const s = summaryMemo.s, set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const count = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  set('ps-active', s.active.toLocaleString());
+  set('ps-active-sub', [s.paused ? `${s.paused} paused` : '', s.archived ? `${s.archived} archived` : ''].filter(Boolean).join(', ') || (s.active ? 'In play today' : 'None yet'));
+  set('ps-best', s.bestStreak.toLocaleString());
+  set('ps-best-sub', s.bestStreak ? `${s.bestStreak === 1 ? 'day' : 'days'}, on ${s.bestStreakHabit || 'a habit'}` : 'No streak yet');
+  set('ps-checkins', s.checkIns.toLocaleString());
+  set('ps-checkins-sub', s.checkIns ? `across ${count(s.active + s.paused + s.archived, 'habit')}` : 'Tick a habit to start');
+  set('ps-xp', s.xp.toLocaleString());
+  set('ps-xp-sub', s.isTop ? 'Top level' : `${s.toGo.toLocaleString()} to Level ${s.level + 1}`);
 }
 
 // Settings events

@@ -24,12 +24,12 @@ function init() {
   more.addEventListener('click', e => {
     if (!(e.target instanceof Element) || !e.target.closest('[data-to-signup]')) return;
     const card = document.getElementById('auth-card');
-    card.scrollIntoView({ behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    card.scrollIntoView({ behavior: (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.dataset.motion === 'reduce' ? 'auto' : 'smooth', block: 'center' });
     setTimeout(() => document.getElementById('auth-email')?.focus({ preventScroll: true }), 400);
   });
 
   const features = [...more.querySelectorAll('.feature')];
-  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.dataset.motion === 'reduce';
   if (calm || !('IntersectionObserver' in window)) { features.forEach(f => f.classList.add('is-in')); return; }
   more.classList.add('js-reveal');
   const seen = new IntersectionObserver(entries => {

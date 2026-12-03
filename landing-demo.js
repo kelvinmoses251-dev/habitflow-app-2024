@@ -210,7 +210,7 @@ function init() {
     const from = shownXP - levelFor(shownXP).min;
     const to = xp - lvl.min;
     shownXP = xp;
-    if (!animate || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!animate || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce') {
       el.xpNow.textContent = String(to);
     } else {
       const t0 = performance.now(), dur = 520;

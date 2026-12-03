@@ -33,6 +33,10 @@
       // How this device likes the app to look (personalise.js): only known values, and a default sets nothing
       var look = { accent: ['blue', 'teal', 'green', 'copper', 'rose'], density: ['compact'], text: ['small', 'large', 'larger'] };
       for (var k in look) { var v = localStorage.getItem('habitly_' + k); if (look[k].indexOf(v) >= 0) document.documentElement.setAttribute('data-' + k, v); }
+      // Accessibility (access.js): high contrast when chosen, or when the device asks and nothing here says otherwise; the reduce-motion switch
+      var hc = localStorage.getItem('habitly_contrast');
+      if (hc === 'more' || (hc !== 'off' && window.matchMedia && matchMedia('(prefers-contrast: more)').matches)) document.documentElement.setAttribute('data-contrast', 'more');
+      if (localStorage.getItem('habitly_motion') === 'reduce') document.documentElement.setAttribute('data-motion', 'reduce');
     } catch (e) {} })();
   </script>
 
@@ -67,6 +71,7 @@
   <link rel="modulepreload" href="sounds.js?v=1" />
   <link rel="modulepreload" href="personalise.js?v=1" />
   <link rel="modulepreload" href="region.js?v=1" />
+  <link rel="modulepreload" href="access.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -993,6 +998,20 @@
                   <label class="day-chip"><input type="radio" name="time-format" value="12" checked><span>12-hour</span></label>
                   <label class="day-chip"><input type="radio" name="time-format" value="24"><span>24-hour</span></label>
                 </div>
+              </div>
+            </section>
+
+            <!-- Accessibility (access.js): kept on this device -->
+            <section class="settings-group" data-group="accessibility" aria-labelledby="sg-accessibility">
+              <h3 class="settings-group-title" id="sg-accessibility">Accessibility</h3>
+              <div class="setting-row" id="contrast-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="setting-label">High contrast</span></div>
+                <label class="toggle"><input type="checkbox" id="contrast-toggle" aria-label="High contrast"><span class="toggle-track"></span></label>
+              </div>
+              <div class="setting-row setting-row-wrap" id="motion-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="setting-label">Reduce motion</span></div>
+                <label class="toggle"><input type="checkbox" id="motion-toggle" aria-label="Reduce motion" aria-describedby="motion-hint"><span class="toggle-track"></span></label>
+                <p class="setting-hint" id="motion-hint" hidden>Your device already asks for less motion, so this stays on.</p>
               </div>
             </section>
           </div>

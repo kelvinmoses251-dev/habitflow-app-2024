@@ -65,6 +65,7 @@ function afterLoad(load, draw, what) {
 import { createSounds, SOUND_THEMES, soundTheme } from "./sounds.js?v=1";
 import { initLook } from "./personalise.js?v=1";
 import * as region from "./region.js?v=1";
+import { initAccess, initScreenReaderHelp, reducedMotion } from "./access.js?v=1";
 // Regional settings (first day of the week, date format, clock) as kept on this device, before anything is drawn
 region.setRegion(region.readRegion(localStorage, navigator.language).region);
 watchDialogs();   // one behaviour for every dialog: focus, scroll lock, backdrop and drag dismissal
@@ -1177,6 +1178,8 @@ function initRouter() {
   // (Home, then Stats, then Profile; a habit's page sits just right of Home). Short, once, and not at all under
   // reduced motion or on the first screen.
   const PLACE = { home: 0, habit: 0.5, stats: 1, profile: 2 };
+  const PAGE_NAMES = { home: 'Home', habit: 'Habit', stats: 'Statistics', profile: 'Profile' };
+  const spoken = initScreenReaderHelp();                  // the skip link, the page announcements, the profile picture as a button
   let lastPage = null;
   function navigate(route) {
     const [name, ...rest] = String(route || 'home').split('/');
@@ -1188,6 +1191,7 @@ function initRouter() {
     });
     const from = lastPage;
     lastPage = page;
+    if (from && from !== page) spoken.announce(PAGE_NAMES[page] || '');   // a change of page is said aloud (access.js)
     const tab = page === 'habit' ? 'home' : page;       // a habit's page belongs to Home
     links.forEach(l    => { const on = l.dataset.page === tab; l.classList.toggle('active', on); on ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'); });
     bnItems.forEach(b  => { const on = b.dataset.page === tab; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
@@ -1196,7 +1200,7 @@ function initRouter() {
     if (page === 'profile') renderProfile();
     // The slide starts only now, once the page has been drawn, so it is seen even when drawing took a moment.
     const incoming = document.getElementById(`page-${page}`);
-    if (incoming && from && from !== page && page in PLACE && from in PLACE && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (incoming && from && from !== page && page in PLACE && from in PLACE && !reducedMotion()) {
       const cls = PLACE[page] >= PLACE[from] ? 'page-in-fwd' : 'page-in-back';
       incoming.classList.add(cls);
       const tidy = e => { if (e && e.target !== incoming) return; incoming.classList.remove(cls); incoming.removeEventListener('animationend', tidy); };
@@ -2347,7 +2351,7 @@ document.getElementById('streak-risk')?.addEventListener('click', e => {
   track('streak_risk_tapped');
   const cb = document.querySelector(`.habit-item[data-id="${CSS.escape(e.currentTarget.dataset.habit || '')}"] .habit-check`);
   if (!cb) return;
-  cb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  cb.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
   cb.classList.add('nudge');
   setTimeout(() => cb.classList.remove('nudge'), 4000);
 });
@@ -4046,6 +4050,10 @@ if (darkModeToggle) {
 // Accent colour, density and text size (personalise.js): kept on this device. Charts read their colours from the
 // page, so they are drawn again when the accent changes.
 initLook({ onChange: (_, what) => { if (what !== 'accent') return; renderHabits(); if (location.hash === '#stats') renderStats(); } });
+
+// High contrast and the reduce-motion switch (access.js): kept on this device. Charts read their colours from the page,
+// so they are drawn again when the contrast changes.
+initAccess({ onChange: what => { if (what !== 'contrast') return; renderHabits(); if (location.hash === '#stats') renderStats(); } });
 
 // ── Regional settings (region.js): first day of the week, date format, 12 or 24 hour clock ──
 // Kept on this device and mirrored to the account as the optional `region` field. Weeks are drawn from the chosen

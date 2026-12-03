@@ -267,4 +267,231 @@ module.exports = (scenario, c) => {
     check('and keeps what this device had', JSON.parse(await stored('habitly_region')).weekStart === 1);
     noExceptions();
   });
+  // ── Item 88: high contrast, reduce motion, and what a screen reader meets ──
+  const media = features => send('Emulation.setEmulatedMedia', { features });
+  const flip = async id => { await ev(`document.getElementById('${id}').click()`); await sleep(250); };
+  const on = id => ev(`document.getElementById('${id}').checked`);
+  const tab = async () => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await sleep(120); };
+  const HC_TEXT = ['--text', '--text-2', '--muted', '--primary-ink', '--success', '--warning', '--danger', '--streak'];
+  const HC_SURFACES = ['--bg', '--surface', '--surface-2', '--surface-3'];
+  // The lowest contrast between any text colour and any surface, as the page resolves them
+  const lowest = async () => {
+    const t = await tokenColours([...HC_TEXT, ...HC_SURFACES, '--border', '--border-strong', '--primary', '--on-primary']);
+    let worst = { r: 99 };
+    for (const fg of HC_TEXT) for (const bg of HC_SURFACES) { const r = ratio(t[fg], t[bg]); if (r < worst.r) worst = { r, fg, bg }; }
+    return { worst, border: Math.min(...HC_SURFACES.map(bg => ratio(t['--border'], t[bg]))), button: ratio(t['--on-primary'], t['--primary']) };
+  };
+
+  scenario('access: high contrast is a switch in Accessibility, in light and dark, for every accent', async () => {
+    await boot({ seed: seed() }); await rows();
+    check('an untouched device has no high contrast', (await attr('data-contrast')) === null);
+    await go('profile');
+    const group = `#page-profile section.settings-group[data-group="accessibility"]`;
+    check('Profile has an Accessibility group', await visible(group) && (await text(`${group} .settings-group-title`)).trim() === 'Accessibility');
+    check('with two named switches', await ev(`['contrast-toggle', 'motion-toggle'].every(id => { const el = document.getElementById(id); return el && el.type === 'checkbox' && el.closest(${JSON.stringify(group)}) && (el.getAttribute('aria-label') || '').length > 3; })`));
+    check('both off', !(await on('contrast-toggle')) && !(await on('motion-toggle')));
+    const before = await lowest();
+    await flip('contrast-toggle');
+    check('switching it on marks the page and is kept', (await attr('data-contrast')) === 'more' && (await stored('habitly_contrast')) === 'more', await stored('habitly_contrast'));
+    for (const dark of [false, true]) for (const accent of ACCENTS) {
+      await setTheme(dark); await ev(`document.documentElement.setAttribute('data-accent', ${JSON.stringify(accent)})`);
+      const l = await lowest(), where = `${accent}, ${dark ? 'dark' : 'light'}`;
+      check(`text is at least 7:1 on every surface (${where})`, l.worst.r >= 7, JSON.stringify(l.worst));
+      check(`borders are at least 3:1 and buttons 7:1 (${where})`, l.border >= 3 && l.button >= 7, JSON.stringify(l));
+    }
+    await setTheme(false); await ev(`document.documentElement.removeAttribute('data-accent')`);
+    check('which the ordinary theme does not manage (so the check means something)', before.worst.r < 7 && before.border < 3, JSON.stringify(before));
+    const px = (sel, prop) => ev(`getComputedStyle(document.querySelector(${JSON.stringify(sel)}))[${JSON.stringify(prop)}]`);
+    check('cards, buttons and chips have 2px borders', (await px('#page-profile .card', 'borderTopWidth')) === '2px' && (await px('#page-profile .btn-secondary', 'borderTopWidth')) === '2px' && (await px('#page-profile .day-chip', 'borderTopWidth')) === '2px', await px('#page-profile .card', 'borderTopWidth'));
+    await ev(`document.activeElement.blur()`); await tab(); await tab();
+    const ring = await ev(`(() => { const cs = getComputedStyle(document.activeElement); return document.activeElement.tagName + ' ' + cs.outlineStyle + ' ' + cs.outlineWidth; })()`);
+    check('the focus ring is 3px', / solid 3px$/.test(ring), ring);
+    check('a switch that is off still shows its edge', (await px('#motion-toggle + .toggle-track', 'borderTopWidth')) === '2px');
+    await size(320, 700); await sleep(200);
+    check('nothing spills sideways at 320px', await fits());
+    await go('home'); await sleep(200);
+    check('nor on Home', await fits());
+    noExceptions();
+
+    await boot({ seed: seed({ habitly_contrast: 'more', theme: 'dark' }, { a: H('Read', { completedDates: run(0, 3) }), b: H('Run', { order: 2 }) }) }); await rows();
+    check('it is still on after a reload, in dark too', (await attr('data-contrast')) === 'more' && (await attr('data-theme')) === 'dark');
+    await sleep(300);
+    const tick = await ev(`getComputedStyle(document.querySelector('#page-home .habit-check:checked')).backgroundImage`);
+    check('on a light fill the tick is drawn dark', /stroke='black'/.test(decodeURIComponent(tick)) || /stroke=%27black%27|stroke='black'/.test(tick), tick.slice(0, 160));
+    const fills = JSON.parse(await ev(`JSON.stringify(['.new-habit-toggle .plus', '.avatar-initials'].map(sel => { const e = document.querySelector(sel); if (!e || !e.getClientRects().length) return null; const cs = getComputedStyle(e); return [sel, cs.color, cs.backgroundColor]; }).filter(Boolean))`));
+    check('what is written on an accent fill is dark too', fills.length === 2 && fills.every(f => ratio(f[1], f[2]) >= 7), JSON.stringify(fills));
+    await go('profile');
+    check('Profile shows it on', await on('contrast-toggle'));
+    await flip('contrast-toggle');
+    check('switching it off is kept as a choice', (await attr('data-contrast')) === null && (await stored('habitly_contrast')) === 'off');
+    noExceptions();
+  });
+
+  scenario('access: high contrast follows the device until a choice is made here', async () => {
+    await boot({ seed: seed() }); await rows(); await go('profile');
+    await media([{ name: 'prefers-contrast', value: 'more' }]); await sleep(300);
+    try {
+      check('a device that asks for more contrast gets it', (await attr('data-contrast')) === 'more' && await on('contrast-toggle'));
+      check('without anything being stored', (await stored('habitly_contrast')) === null);
+      await flip('contrast-toggle');
+      check('switching it off here wins over the device', (await attr('data-contrast')) === null && (await stored('habitly_contrast')) === 'off' && !(await on('contrast-toggle')));
+    } finally { await media([]); }
+    noExceptions();
+  });
+
+  scenario('access: the reduce-motion switch does what the system setting does', async () => {
+    await boot({ seed: seed({}, { a: H('Read'), b: H('Run', { order: 2 }) }) }); await rows(); await sleep(300);
+    await ev(`window.__slid = []; new MutationObserver(rs => rs.forEach(r => { const c = String(r.target.className); if (/page-in-/.test(c)) window.__slid.push(c); })).observe(document.getElementById('app'), { attributes: true, attributeFilter: ['class'], subtree: true })`);
+    const tapAndLook = id => ev(`(() => { const row = document.querySelector('.habit-item[data-id="${id}"]'), cb = row.querySelector('.habit-check'); cb.click(); return new Promise(r => setTimeout(() => { const fx = row.querySelector('.tick-fx'); r(JSON.stringify({ fx: !!fx && getComputedStyle(fx).display !== 'none', own: getComputedStyle(cb).backgroundImage !== 'none', checked: cb.checked })); }, 60)); })()`).then(JSON.parse);
+    const withMotion = await tapAndLook('a');
+    await sleep(900);
+    await go('stats', 400);
+    check('with the switch off, completing draws its effect and pages slide (so the checks mean something)', withMotion.fx && (await ev(`window.__slid.length`)) > 0, JSON.stringify(withMotion));
+    await go('profile', 400);
+    await flip('motion-toggle');
+    check('switching it on marks the page and is kept', (await attr('data-motion')) === 'reduce' && (await stored('habitly_motion')) === 'reduce');
+    check('transitions and animations are cut to nothing', await ev(`(() => { const t = getComputedStyle(document.querySelector('#page-profile .toggle-track')); return parseFloat(t.transitionDuration) < 0.001; })()`));
+    await ev(`window.__slid = []`);
+    await go('home', 400);
+    check('pages no longer slide', (await ev(`window.__slid.length`)) === 0 && (await ev(`getComputedStyle(document.getElementById('page-home')).animationName`)) === 'none', await ev(`JSON.stringify(window.__slid)`));
+    const still = await tapAndLook('b');
+    check('completing simply ticks the box', !still.fx && still.own && still.checked, JSON.stringify(still));
+    await sleep(500);
+    check('and it is saved', await ev(`__mockDB.habits.b.completedDates.length === 1`));
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(300);
+    check('a dialog opens without its entrance', (await ev(`getComputedStyle(document.querySelector('#notices-modal .dialog')).animationName`)) === 'none');
+    await ev(`document.getElementById('notices-close').click()`); await sleep(300);
+    await go('profile', 400);
+    await flip('motion-toggle');
+    check('switching it off forgets the choice', (await attr('data-motion')) === null && (await stored('habitly_motion')) === null);
+    await media([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await sleep(300);
+    try {
+      check('when the device asks for less motion the switch shows on and cannot be turned off', await on('motion-toggle') && await ev(`document.getElementById('motion-toggle').disabled`));
+      check('and says why', await visible('#motion-hint') && /device/i.test(await text('#motion-hint')), await text('#motion-hint'));
+      check('nothing is stored for it', (await stored('habitly_motion')) === null);
+    } finally { await media([]); }
+    await sleep(300);
+    check('and it is a switch again when the device stops asking', !(await on('motion-toggle')) && !(await ev(`document.getElementById('motion-toggle').disabled`)));
+    noExceptions();
+
+    await boot({ seed: seed({ habitly_motion: 'reduce' }) }); await rows();
+    check('it is still on after a reload', (await attr('data-motion')) === 'reduce');
+    await go('profile');
+    check('and Profile shows it', await on('motion-toggle'));
+    noExceptions();
+  });
+  // ── Item 88: the screen-reader audit, kept as checks ───────
+  // What a screen reader would find under a root: controls it cannot name, pictures without a text, and the headings
+  const AUDIT = `(rootSel => {
+    const root = document.querySelector(rootSel); if (!root) return { missing: rootSel };
+    const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const txt = e => (e.textContent || '').replace(/\\s+/g, ' ').trim();
+    const id = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
+    const name = e => {
+      const lb = e.getAttribute('aria-labelledby');
+      if (lb) { const t = lb.split(/\\s+/).map(i => document.getElementById(i)).filter(Boolean).map(txt).join(' '); if (t) return t; }
+      if (e.getAttribute('aria-label')) return e.getAttribute('aria-label');
+      if (e.labels && e.labels.length) { const t = [...e.labels].map(txt).join(' '); if (t) return t; }
+      if (/^(BUTTON|A|SUMMARY)$/.test(e.tagName) || e.getAttribute('role')) { const t = txt(e) || [...e.querySelectorAll('img[alt]')].map(i => i.alt).join(' '); if (t) return t; }
+      return e.getAttribute('title') || e.getAttribute('placeholder') || '';
+    };
+    const controls = [...root.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="combobox"], [role="slider"], [tabindex]:not([tabindex="-1"])')].filter(vis);
+    return {
+      controls: controls.length,
+      unnamed: controls.filter(e => !name(e).trim()).map(id),
+      imgs: [...root.querySelectorAll('img')].filter(vis).filter(i => !i.hasAttribute('alt')).map(id),
+      groups: [...root.querySelectorAll('[role="radiogroup"], [role="tablist"], [role="listbox"]')].filter(vis).filter(e => !name(e).trim()).map(id),
+      heads: [...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(vis).map(h => Number(h.tagName[1])),
+    };
+  })`;
+  const audit = sel => ev(`JSON.stringify(${AUDIT}(${JSON.stringify(sel)}))`).then(JSON.parse);
+  const inOrder = heads => heads[0] === 1 && heads.filter(h => h === 1).length === 1 && heads.every((h, i) => i === 0 || h <= heads[i - 1] + 1);
+  const key = async (k, code, text) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: code, ...(text ? { text } : {}) }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: code }); await sleep(150); };
+  const focused = () => ev(`(() => { const a = document.activeElement; return a ? a.tagName + '#' + a.id + '.' + String(a.className).split(' ')[0] : ''; })()`);
+  const auditHabits = () => ({
+    a: H('Read', { completedDates: run(1, 16), reminderHour: 19, journals: [{ date: new Date(Date.now() - 864e5).toISOString(), text: 'Two chapters' }] }),
+    b: H('Run', { order: 2, completedDates: run(8, 12) }),
+    w: H('Gym', { order: 3, frequency: 'weekly', schedule: { type: 'times', times: 3 }, completedDates: [day(0)] }),
+    t: H('Water', { order: 4, target: { amount: 8, unit: 'glasses' } }),
+  });
+
+  scenario('access: a screen reader finds landmarks, ordered headings and a name on every control', async () => {
+    for (const mobile of [true, false]) {
+      const on = mobile ? 'phone' : 'desktop';
+      await boot({ seed: seed({}, auditHabits()), mobile }); await rows(); await sleep(500);
+      const marks = JSON.parse(await ev(`JSON.stringify({ main: document.querySelectorAll('main').length, header: [...document.querySelectorAll('#app > header')].filter(e => e.getClientRects().length).length, navs: [...document.querySelectorAll('#app nav')].filter(e => e.getClientRects().length).map(n => n.getAttribute('aria-label') || '') , lang: document.documentElement.lang })`));
+      check(`there is one main area, a header, and navigation with a name (${on})`, marks.main === 1 && marks.header === 1 && marks.navs.length >= 1 && marks.navs.every(Boolean) && marks.lang === 'en', JSON.stringify(marks));
+      // The first stop is a way past the navigation
+      await ev(`document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)`);
+      await key('Tab', 9);
+      const skip = JSON.parse(await ev(`JSON.stringify((() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { cls: a.className, text: a.textContent.trim(), seen: r.top >= 0 && r.bottom <= innerHeight && r.width > 40 }; })())`));
+      check(`the first Tab stop is "Skip to content", and it is shown when focused (${on})`, skip.cls === 'skip-link' && skip.text === 'Skip to content' && skip.seen, JSON.stringify(skip));
+      const hashBefore = await ev(`location.hash`);
+      await key('Enter', 13, '\r');
+      check(`it moves focus to the main area and leaves the address alone (${on})`, (await ev(`document.activeElement.tagName`)) === 'MAIN' && (await ev(`location.hash`)) === hashBefore, await focused());
+      for (const [page, sel, wait, says] of [['stats', '#page-stats', 2000, 'Statistics'], ['profile', '#page-profile', 600, 'Profile'], ['habit/a', 'section.page.active', 1600, 'Habit'], ['home', '#page-home', 600, 'Home']]) {
+        await go(page, wait);
+        const a = await audit(sel);
+        check(`${page}: every control has a name (${on})`, a.controls > 3 && a.unnamed.length === 0 && a.imgs.length === 0 && a.groups.length === 0, JSON.stringify(a));
+        check(`${page}: one h1, and no heading level is skipped (${on})`, inOrder(a.heads), a.heads.join(' '));
+        check(`${page}: arriving there is announced (${on})`, (await text('#route-status')).trim() === says && await ev(`(() => { const s = document.getElementById('route-status'); return s.getAttribute('role') === 'status' && s.classList.contains('sr-only'); })()`), await text('#route-status'));
+      }
+      noExceptions();
+    }
+  });
+
+  scenario('access: completion and toasts are announced, and the picture on Profile works from the keyboard', async () => {
+    await boot({ seed: seed({}, auditHabits()) }); await rows(); await sleep(400);
+    check('toasts sit in a live region', await ev(`(() => { const t = document.getElementById('toast-container'); return t.getAttribute('role') === 'status' && t.getAttribute('aria-live') === 'polite'; })()`));
+    check('nothing has been announced about a page yet', (await text('#route-status')) === '');
+    await ev(`document.querySelector('#page-home .habit-item[data-id="b"] .habit-check').click()`); await sleep(1200);
+    check('completing a habit is said there', /Completed/.test(await text('#toast-container')), await text('#toast-container'));
+    check('and the box itself says what it is and that it is ticked', await ev(`(() => { const cb = document.querySelector('#page-home .habit-item[data-id="b"] .habit-check'); return cb.checked && /Run/.test(cb.getAttribute('aria-label') || [...(cb.labels || [])].map(l => l.textContent).join(' ')); })()`));
+    await go('profile');
+    const ava = JSON.parse(await ev(`JSON.stringify((() => { const a = document.getElementById('ava-upload-trigger'); return { role: a.getAttribute('role') || a.tagName, tab: a.tabIndex, name: a.getAttribute('aria-label') || '' }; })())`));
+    check('the profile picture is a button with a name', /^button$/i.test(ava.role) && ava.tab === 0 && /picture/i.test(ava.name), JSON.stringify(ava));
+    await ev(`window.__picks = 0; document.getElementById('ava-upload-input').click = () => { window.__picks++; }; document.getElementById('ava-upload-trigger').focus()`);
+    await key('Enter', 13, '\r');
+    await key(' ', 32, ' ');
+    check('Enter and Space open the file picker, as a tap does', (await ev(`window.__picks`)) === 2, String(await ev(`window.__picks`)));
+    check('Space did not scroll the page instead', (await ev(`document.activeElement.id`)) === 'ava-upload-trigger');
+    noExceptions();
+  });
+
+  scenario('access: every dialog has a name and named controls, and gives focus back when it closes', async () => {
+    await boot({ seed: seed({}, auditHabits()), mobile: false }); await rows(); await sleep(400);
+    const dialogs = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.modal')].map(m => { const lb = m.getAttribute('aria-labelledby'); return { id: m.id, role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), named: lb ? !!document.getElementById(lb) : !!m.getAttribute('aria-label') }; }))`));
+    check('there are dialogs to look at', dialogs.length >= 20, String(dialogs.length));
+    check('each is a modal dialog with a name', dialogs.every(d => d.role === 'dialog' && d.modal === 'true' && d.named), JSON.stringify(dialogs.filter(d => !(d.role === 'dialog' && d.modal === 'true' && d.named))));
+    const bad = [];
+    for (const d of dialogs) {
+      await ev(`document.getElementById(${JSON.stringify(d.id)}).classList.remove('hidden')`); await sleep(120);
+      const a = await audit('#' + d.id);
+      if (a.unnamed.length || a.imgs.length || a.groups.length) bad.push({ id: d.id, ...a });
+      if (a.heads.length > 1 && !a.heads.every((h, i) => i === 0 || h <= a.heads[i - 1] + 1)) bad.push({ id: d.id, heads: a.heads });
+      await ev(`document.getElementById(${JSON.stringify(d.id)}).classList.add('hidden')`);
+    }
+    check('no dialog has a control without a name, or a heading out of order', bad.length === 0, JSON.stringify(bad).slice(0, 600));
+    // Opened the way a person opens them: focus goes in, and comes back to what opened it
+    const back = [];
+    const round = async (opener, modal, close) => {
+      await ev(`document.querySelector(${JSON.stringify(opener)}).focus(); document.querySelector(${JSON.stringify(opener)}).click()`); await sleep(600);
+      const open = await ev(`!document.getElementById('${modal}').classList.contains('hidden')`), inside = await ev(`document.getElementById('${modal}').contains(document.activeElement)`);
+      await ev(`document.getElementById('${close}').click()`); await sleep(500);
+      const returned = await ev(`document.activeElement === document.querySelector(${JSON.stringify(opener)})`);
+      if (!(open && inside && returned)) back.push({ opener, open, inside, returned, now: await focused() });
+    };
+    await round('#notices-btn', 'notices-modal', 'notices-close');
+    await round('#sync-btn', 'sync-modal', 'sync-close');
+    await round('#palette-open', 'palette', 'palette-close');
+    await round('#page-home .habit-item[data-id="a"] [data-action="edit"]', 'habit-sheet', 'habit-cancel');
+    await go('profile');
+    for (const [btn, modal, close] of [['open-level-profile', 'level-modal', 'level-close'], ['open-achievements', 'achievements-modal', 'achievements-close'], ['open-archive-btn', 'archive-modal', 'archive-close'], ['open-recovery-btn', 'recovery-modal', 'recovery-close'], ['export-data-btn', 'confirm-export-modal', 'confirm-export-cancel']])
+      await round('#' + btn, modal, close);
+    check('nine dialogs take focus and hand it back', back.length === 0, JSON.stringify(back));
+    await ev(`document.querySelector('#page-profile #open-archive-btn').focus(); document.querySelector('#page-profile #open-archive-btn').click()`); await sleep(500);
+    await key('Escape', 27);
+    check('Escape closes a dialog and hands focus back too', (await ev(`document.getElementById('archive-modal').classList.contains('hidden')`)) && (await ev(`document.activeElement.id`)) === 'open-archive-btn', await focused());
+    noExceptions();
+  });
 };

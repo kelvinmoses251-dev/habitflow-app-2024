@@ -18,12 +18,12 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import * as rules from "./habit-rules.js?v=7";
 import { timeSlot, currentSlot, slotOrder, SLOT_LABEL, weekDots, attachSwipe, attachReorder, planReorder, habitsOnDay, shiftDay, matchesFilter } from "./home.js?v=7";
-import { setBusy, setFieldError, clearFieldError, enhanceSelect, watchDialogs, toast } from "./ui.js?v=8";
+import { setBusy, setFieldError, clearFieldError, enhanceSelect, watchDialogs, toast } from "./ui.js?v=9";
 import { LEVELS, levelInfo, xpHistory, milestoneCrossed, MILESTONE_LINES, achievements, daysAway, daysMissed, lastDoneDay, MOODS, moodInsights, moodOf, dayRecap, perfectStretch } from "./motivation.js?v=2";
-import * as moments from "./moments.js?v=1";
+import * as moments from "./moments.js?v=2";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
-import { createSync, syncState } from "./sync.js?v=1";
-import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=1";
+import { createSync, syncState } from "./sync.js?v=2";
+import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=2";
 import { initSettings, applySettingsSearch, settingsCommands, showSettingsGroup } from "./settings.js?v=1";
 import { profileSummary, memberSince, initials as initialsOf } from "./profile-summary.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
@@ -38,7 +38,7 @@ let toCsv, reportModel, weekReview, focusChoices, focusProgress, withReview, sto
 let habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNotes, habitInsights, sessionTotals, withSession;
 let statsLoading = null, habitLoading = null;
 function loadStats() {
-  return statsLoading ||= Promise.all([import('./stats.js?v=1'), import('./stats-page.js?v=1'), import('./stats-export.js?v=1'), import('./stats-review.js?v=1')])
+  return statsLoading ||= Promise.all([import('./stats.js?v=2'), import('./stats-page.js?v=2'), import('./stats-export.js?v=2'), import('./stats-review.js?v=2')])
     .then(([a, b, c, d]) => {
       ({ longDay, PERIODS, periodRange, periodSummary, habitRates, barSeries, categoryBalance, trend, heatYear, dayDetail, records } = a);
       ({ toCsv, reportModel } = c);
@@ -48,7 +48,7 @@ function loadStats() {
     .catch(err => { statsLoading = null; throw err; });                // a failed fetch can be tried again
 }
 function loadHabitPage() {
-  return habitLoading ||= Promise.all([import('./habit-history.js?v=1'), import('./habit-page.js?v=1')])
+  return habitLoading ||= Promise.all([import('./habit-history.js?v=2'), import('./habit-page.js?v=2')])
     .then(([a, b]) => {
       ({ habitSummary, monthGrid, weeklyRates, weekdayRates, yearCells, searchNotes, habitInsights, sessionTotals, withSession } = a);
       habitPage = b;
@@ -1099,7 +1099,7 @@ async function runGuidedTour(userKey) {
   if (tourRunning) return;
   tourRunning = true;
   try {
-    const { startTour } = await import('./coach.js?v=1');
+    const { startTour } = await import('./coach.js?v=2');
     track('tour_started');
     summaryForcedOpen = true; applySummaryState();       // the tour's second stop explains the whole summary
     let completed, step;

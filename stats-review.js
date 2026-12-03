@@ -4,7 +4,7 @@
 // Pure: everything is worked out from the list of habits and a day. Nothing is stored here and nothing touches
 // the page. Unit tests: node --test tests/stats-review.test.js
 import * as rules from './habit-rules.js?v=7';
-import { spanTotals, wasOwed, wasDone, eachDay, shortDay, longDay, firstDay } from './stats.js?v=1';
+import { spanTotals, wasOwed, wasDone, eachDay, shortDay, longDay, firstDay } from './stats.js?v=2';
 
 const real = habits => (Array.isArray(habits) ? habits.filter(h => h && typeof h === 'object') : []);
 const nameOf = h => String(h.name == null ? '' : h.name);

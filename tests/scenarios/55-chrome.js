@@ -197,7 +197,7 @@ module.exports = (scenario, c) => {
     const src = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'firebase-messaging-sw.js'), 'utf8');
     const lazy = [...new Set([...src.matchAll(/import\('\.\/([a-z-]+\.js\?v=[0-9]+)'\)/g)].map(m => '/' + m[1]))];
     const missing = lazy.filter(f => !sw.includes(`'${f}'`));
-    check('app.js fetches its screens on demand', ['/stats-page.js?v=1', '/habit-page.js?v=1', '/palette.js?v=1'].every(f => lazy.includes(f)), JSON.stringify(lazy));
+    check('app.js fetches its screens on demand', ['/stats-page.js?v=2', '/habit-page.js?v=2', '/palette.js?v=1'].every(f => lazy.includes(f)), JSON.stringify(lazy));
     check('and the service worker keeps each of them with the version it belongs to', missing.length === 0, JSON.stringify(missing));
     check('none of them is imported at start as well', !/^import [^\n]*(stats|habit-page|habit-history)[^\n]*$/m.test(src));
   });

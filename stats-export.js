@@ -3,7 +3,7 @@
 //
 // Pure: worked out from the list of habits and a day. Unit tests: node --test tests/stats-export.test.js
 import * as rules from './habit-rules.js?v=7';
-import { periodRange, periodSummary, barSeries, records, habitRates, longDay } from './stats.js?v=1';
+import { periodRange, periodSummary, barSeries, records, habitRates, longDay } from './stats.js?v=2';
 import * as region from './region.js?v=1';
 
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);

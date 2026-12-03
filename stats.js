@@ -11,7 +11,7 @@
 //   open       owed today and not done yet: not held against the rate until the day is over
 // History is never re-judged: each past day is judged by the schedule that was in force on that day.
 import * as rules from './habit-rules.js?v=7';
-import { doneSet, owedOn, createdDay } from './habit-history.js?v=1';
+import { doneSet, owedOn, createdDay } from './habit-history.js?v=2';
 import * as region from './region.js?v=1';
 
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);

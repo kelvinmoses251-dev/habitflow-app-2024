@@ -1,6 +1,6 @@
 // palette-logic.js: the command palette's decisions. What can be done from it, and which results a query brings
 // up, in what order. Pure: no page, no Firebase. Unit tests: node --test tests/palette.test.js
-import { searchNotes } from './habit-history.js?v=1';
+import { searchNotes } from './habit-history.js?v=2';
 
 // Lower case, accents removed, punctuation to spaces: "Café" and "cafe" match.
 export const fold = text => String(text == null ? '' : text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const ORIGIN = 'https://example.test';
 const SOURCE = fs.readFileSync(path.join(ROOT, 'firebase-messaging-sw.js'), 'utf8');
-const INDEX = v => `<!doctype html><html><head><link rel="stylesheet" href="style.css?v=${v}"><link rel="modulepreload" href="ui.js?v=8"></head><body><script type="module" src="app.js?v=${v}"></script><!-- ${v} --></body></html>`;
+const INDEX = v => `<!doctype html><html><head><link rel="stylesheet" href="style.css?v=${v}"><link rel="modulepreload" href="ui.js?v=9"></head><body><script type="module" src="app.js?v=${v}"></script><!-- ${v} --></body></html>`;
 
 function world() {
   const stores = new Map();                                   // cache name -> Map(key -> Response)
@@ -87,7 +87,7 @@ test('a first visit keeps one whole version, with the files the page never names
   assert.ok(current, 'a version is in use');
   assert.deepEqual(w.generations(), ['habitly-gen-' + current]);
   const files = w.filesIn('habitly-gen-' + current);
-  for (const f of ['/index.html', '/app.js?v=1', '/style.css?v=1', '/ui.js?v=8', '/firebase-config.js', '/stats-page.js?v=1', '/habit-page.js?v=1', '/palette.js?v=1'])
+  for (const f of ['/index.html', '/app.js?v=1', '/style.css?v=1', '/ui.js?v=9', '/firebase-config.js', '/stats-page.js?v=2', '/habit-page.js?v=2', '/palette.js?v=1'])
     assert.ok(files.includes(f), f + ' is kept');
   assert.equal(w.posted.length, 0, 'a first visit is told nothing');
 });
@@ -95,7 +95,7 @@ test('a first visit keeps one whole version, with the files the page never names
 test('every file the worker always keeps exists in the project', async () => {
   const w = world();
   await w.install();
-  const files = w.filesIn('habitly-gen-' + await w.meta('current')).filter(f => !['/index.html', '/app.js?v=1', '/style.css?v=1', '/ui.js?v=8'].includes(f));
+  const files = w.filesIn('habitly-gen-' + await w.meta('current')).filter(f => !['/index.html', '/app.js?v=1', '/style.css?v=1', '/ui.js?v=9'].includes(f));
   for (const f of files) assert.ok(fs.existsSync(path.join(ROOT, f.split('?')[0])), f + ' exists');
 });
 
@@ -172,9 +172,9 @@ test('a fix to a file the page does not name still arrives, checked at most twic
   await w.setMeta('checked', Date.now() - 13 * 3600000);
   await w.open();
   assert.equal(JSON.stringify(w.posted), JSON.stringify([{ type: 'habitly-update' }]), 'half a day later the change is found and announced');
-  assert.equal(await w.file('/stats-page.js?v=1'), 'contents of /stats-page.js?v=1', 'the open tab is left as it was');
+  assert.equal(await w.file('/stats-page.js?v=2'), 'contents of /stats-page.js?v=2', 'the open tab is left as it was');
   await w.open();
-  assert.equal(await w.file('/stats-page.js?v=1'), 'fixed');
+  assert.equal(await w.file('/stats-page.js?v=2'), 'fixed');
   assert.notEqual(await w.meta('current'), first);
   assert.equal(w.generations().length, 1);
 });

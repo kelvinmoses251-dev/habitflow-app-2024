@@ -28,7 +28,7 @@
 </header>
 <main class="legal">
   <h1>Privacy policy</h1>
-  <p class="legal-updated">Last updated: 28 November 2026</p>
+  <p class="legal-updated">Last updated: 3 December 2026</p>
   <p class="legal-lead">Habitly is a habit tracker. This page explains, in plain language, what information the app handles, why, and what you can do about it.</p>
 
   <h2>The short version</h2>
@@ -45,6 +45,7 @@
     <li>Your <strong>email address</strong> and display name.</li>
     <li>If you use "Continue with Google", the name and profile photo that Google shares with us.</li>
     <li>If you sign up with a password, it is handled by Firebase Authentication. We never see or store the password itself.</li>
+    <li>If you change your email address, a confirmation link is sent to the new address, and the change takes effect only when that link is opened.</li>
   </ul>
   <h3>What you create</h3>
   <ul>
@@ -59,17 +60,21 @@
   </ul>
   <h3>Reminders (only if you turn them on)</h3>
   <ul>
-    <li>A <strong>push token</strong>: an identifier your browser gives us so a notification can reach that device.</li>
+    <li>A <strong>push token</strong> for each device you turn reminders on for: an identifier your browser gives us so a notification can reach that device. With it we keep a label worked out from the browser, such as "Chrome on Windows", and the day the device last opened Habitly, so you can tell your devices apart. At most ten devices are kept.</li>
+    <li>The <strong>times of day</strong> you chose to be reminded at, and any <strong>quiet days</strong> of the week you chose.</li>
     <li>Your <strong>time zone</strong>, so reminders arrive in your morning and evening and are based on your own day.</li>
     <li>When the last reminder was sent, so you are not reminded twice, and which hours of the day your habits ask to be reminded at.</li>
   </ul>
-  <p>Switching "Daily reminders" off in Profile, or signing out, removes that device's push token.</p>
+  <p>Switching "Daily reminders" off in Profile, or signing out, removes that device's push token. Profile also lists every device that gets your reminders, and you can remove any of them there.</p>
   <h3>Anonymous usage statistics (optional)</h3>
   <p>We use Google Analytics for Firebase to count events such as "signed up", "habit added" or "habit completed". These events never include your name, email address or the text of your habits. Google Analytics also records general technical information such as browser type and approximate region.</p>
   <p>No usage statistics are sent if your browser has <strong>Do Not Track</strong> or Global Privacy Control switched on, or if you turn off "Share anonymous usage data" in Profile.</p>
   <h3>Stored on your own device</h3>
   <ul>
-    <li>Your preferences (theme, sound, vibration and similar settings).</li>
+    <li>Your preferences (theme, accent colour, density, text size, high contrast, reduced motion, sound, vibration and similar settings). These stay on the device.</li>
+    <li>Your <strong>regional settings</strong> (first day of the week, date format and 12 or 24 hour clock). These are kept on the device and, once you choose them, also saved with your account so your other devices match.</li>
+    <li>A random name for this device, used only to tell it apart in your list of reminder devices.</li>
+    <li>If you <strong>import habits</strong> from a file, the file is read on your device. Only the habits you confirm are saved to your account; the file itself is not uploaded.</li>
     <li>An offline copy of your habits, so the app works without a connection.</li>
     <li>The landing-page demo. Anything you try there stays in your browser unless you create an account.</li>
   </ul>
@@ -102,8 +107,10 @@
 
   <h2>Your choices</h2>
   <ul>
-    <li><strong>Export</strong>: Profile, then "Export data", downloads a report of your habits.</li>
-    <li><strong>Delete account</strong>: Profile, then "Delete account". For your security you may be asked to sign in again first.</li>
+    <li><strong>See what is stored</strong>: Profile, then "Privacy: what is stored", lists everything kept with your account and on this device, with a control beside each part.</li>
+    <li><strong>Export</strong>: Profile, then "Export data", downloads a report of your habits. "All your data" downloads one file with your account details, profile, habits, check-ins, notes and moods, and what is kept on this device. Push tokens are shortened in it and your sign-in session is left out.</li>
+    <li><strong>Clear this device</strong>: from the same screen. It signs you out and removes what Habitly kept in this browser, including the offline copy. Your account is not touched, but changes that had not yet synced are lost.</li>
+    <li><strong>Delete account</strong>: Profile, then "Delete account". For your security you are asked to confirm it is you first, with your password or your Google account.</li>
     <li><strong>Reminders</strong> and <strong>usage statistics</strong>: switch either off in Profile.</li>
     <li>You can ask us for a copy of your data, or to correct or delete it, using the contact details below.</li>
   </ul>

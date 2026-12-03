@@ -974,6 +974,10 @@
                 <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-download"/></svg><span class="setting-label">All your data</span></div>
                 <button id="export-all-btn" class="btn-link" type="button">Download<span class="sr-only"> everything stored, as one file</span></button>
               </div>
+              <div class="setting-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-shield"/></svg><span class="setting-label">Privacy: what is stored</span></div>
+                <button id="privacy-open" class="btn-link" type="button">View<span class="sr-only"> everything Habitly stores, with its controls</span></button>
+              </div>
             </section>
             <section class="settings-group" data-group="account">
               <h3 class="settings-group-title">Account details</h3>
@@ -1337,6 +1341,20 @@
     <div class="dialog-actions">
       <button id="import-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
       <button id="import-confirm" class="btn-primary" type="button" hidden>Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Privacy dashboard: everything stored, with the control for each beside it. Filled in by privacy.js -->
+<div id="privacy-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+  <div class="dialog dialog-scroll privacy-dialog">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="privacy-title">What Habitly stores</h2>
+    <p class="dialog-text">Everything kept about you, where it is kept, and the control for each.</p>
+    <div id="privacy-body" class="privacy-body"></div>
+    <p class="privacy-policy"><a href="/privacy.html">Read the privacy policy</a></p>
+    <div class="dialog-actions">
+      <button id="privacy-close" data-dismiss class="btn-secondary" type="button">Close</button>
     </div>
   </div>
 </div>

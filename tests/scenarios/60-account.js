@@ -362,4 +362,107 @@ module.exports = (scenario, c) => {
     check('signing out takes this device off the list', !('fcmToken' in p) && Object.keys(p.devices || {}).length === 0, JSON.stringify(p));
     noExceptions();
   });
+
+  // ── 89: the privacy dashboard ───────────────────────────
+  const fullHabits = () => ({
+    a: H('Read', { completedDates: [day(1), day(0)], moods: { [day(1)]: 4 }, journals: [{ date: new Date().toISOString(), text: 'A private thought.' }] }),
+    b: H('Run', { order: 2, archivedAt: Date.now(), archivedOn: day(3), completedDates: [day(5)] }),
+    c: H('Old', { order: 3, deletedAt: Date.now() }),
+  });
+  const fullProfile = () => ({ xp: 300, streakShields: 1, tz: 'Africa/Lagos', remindAt: [7], fcmToken: 'tok-B-SECRET', devices: { phone0000001: { token: 'tok-B-SECRET', label: 'Safari on iPhone', seen: day(2) } } });
+  const kept = { theme: 'dark', habitly_sound: 'on', 'habitly_notices_u-test': '[]', 'habitly_milestones_u-test': '{}', habitly_reminders: 'off' };
+  const openPrivacy = async () => { await toProfile(); await click('privacy-open'); await waitFor(`!document.getElementById('privacy-modal').classList.contains('hidden') && !!document.querySelector('#privacy-body [data-part="device"]')`, 8000); await sleep(600); };
+  const part = name => text(`#privacy-body [data-part="${name}"]`);
+
+  scenario('privacy: one screen lists everything stored, in plain words', async () => {
+    await boot({ seed: seed(PASSWORD, { habits: fullHabits(), profile: fullProfile(), extra: { ...kept, zz_stray: '1' } }) });
+    check('Profile has a way in', (await toProfile(), await visible('#privacy-open')));
+    await openPrivacy();
+    check('the screen is a named dialog with a handle and a way out', (await text('#privacy-title')) === 'What Habitly stores' && (await ev(`!!document.querySelector('#privacy-modal .dialog > .sheet-handle') && !!document.querySelector('#privacy-modal [data-dismiss]') && document.getElementById('privacy-modal').getAttribute('aria-labelledby') === 'privacy-title'`)) === true);
+    const account = await part('account');
+    check('the account: name, address and how it signs in', /Test User/.test(account) && /test@example\.com/.test(account) && /password/i.test(account), account);
+    check('and what is kept with it, in words', /Your XP/.test(account) && /Your streak shields/.test(account) && /Your time zone/.test(account) && /Your reminder times/.test(account) && !/remindAt|fcmToken|streakShields/.test(account), account);
+    const habits = await part('habits');
+    check('habits, check-ins, notes and moods as counts', /3 habits/.test(habits) && /1 archived/.test(habits) && /1 in Recently deleted/.test(habits) && /3 check-ins/.test(habits) && /1 note(?!s)/.test(habits) && /1 mood(?!s)/.test(habits), habits);
+    check('never what a note says', !(await ev(`/private thought/i.test(document.getElementById('privacy-modal').textContent)`)));
+    const device = await part('device');
+    check('this device: each kind of thing kept, in plain words', /How the app looks and sounds/.test(device) && /Your notifications list/.test(device) && /What you have already been shown/.test(device) && /Reminders on this device/.test(device) && /The app itself/.test(device) && /for offline use/.test(device), device);
+    check('with no storage names in it', !/habitly_|localStorage|theme\b/.test(device.replace(/zz_stray/g, '')), device);
+    check('and anything it cannot describe is still listed, by name', /zz_stray/.test(device), device);
+    const reminders = await part('reminders');
+    check('the devices that get reminders, without their tokens', /Safari on iPhone/.test(reminders) && !(await ev(`/tok-B|SECRET/.test(document.getElementById('privacy-modal').textContent)`)), reminders);
+    check('the choice about usage data, as it stands', (await ev(`document.getElementById('privacy-analytics').checked === document.getElementById('analytics-toggle').checked && document.getElementById('privacy-analytics').checked === true`)) === true && /never what you type/i.test(await part('analytics')));
+    check('a control beside each part', (await ev(`['privacy-delete', 'privacy-download', 'privacy-clear', 'privacy-analytics'].every(id => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; }) && !!document.querySelector('#privacy-body [data-part="reminders"] button')`)) === true);
+    check('and a link to the privacy policy', (await ev(`(document.querySelector('#privacy-modal a[href="/privacy.html"]') || {}).textContent || ''`)).length > 5);
+    check('headings are in order under the title', (await ev(`[...document.querySelectorAll('#privacy-modal h2, #privacy-modal h3')].map(h => h.tagName).join('')`)) === 'H2H3H3H3H3H3');
+    for (const w of [320, 1280]) {
+      await size(w, 700); await sleep(300);
+      check(`${w}px: the screen fits and scrolls inside itself`, (await ev(`(() => { const d = document.querySelector('#privacy-modal .dialog').getBoundingClientRect(); const wide = [...document.querySelectorAll('#privacy-body *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1); return document.documentElement.scrollWidth <= innerWidth && d.left >= 0 && d.right <= innerWidth + 1 && d.bottom <= innerHeight + 1 && !wide.length; })()`)) === true);
+      check(`${w}px: every control is at least 44px tall on a phone`, (await ev(`innerWidth > 700 || [...document.querySelectorAll('#privacy-modal button, #privacy-modal .toggle')].filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().height >= 44 || b.closest('.toggle'))`)) === true);
+    }
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(300);
+    check('Escape closes it', !(await visible('#privacy-modal')));
+    noExceptions();
+  });
+
+  scenario('privacy: every key the app really writes is one the dashboard describes', async () => {
+    await boot({ seed: { ...seed(PASSWORD, { habits: { a: H('Read'), b: H('Run', { order: 2 }) }, profile: { xp: 300 } }), habitly_recap: null }, initScript: push('granted') }); await ready();
+    // Use the app the way a person would, so that it writes what it writes
+    await ev(`document.querySelector('#page-home .habit-item .habit-check, #page-home .habit-item [data-action="toggle"]')?.click()`); await sleep(900);
+    await ev(`location.hash = '#stats'`); await sleep(900);
+    await ev(`document.querySelector('#stats-period [data-period="year"]')?.click()`); await sleep(400);
+    await toProfile();
+    for (const id of ['dark-mode-toggle', 'sound-toggle', 'haptics-toggle', 'mood-toggle', 'recap-toggle', 'confirm-toggle', 'analytics-toggle'])
+      await ev(`(() => { const t = document.getElementById(${JSON.stringify(id)}); t.checked = !t.checked; t.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(500);
+    await ev(`document.getElementById('notices-btn').click()`); await sleep(400);
+    await ev(`document.querySelectorAll('.modal:not(.hidden) [data-dismiss]').forEach(b => b.click())`); await sleep(300);
+    await ev(`location.hash = '#home'`); await sleep(500);
+    const found = JSON.parse(await ev(`(async () => { const m = await import('/privacy.js?v=1'); const own = s => Object.keys(s).filter(k => !k.startsWith('mock_'));
+      return JSON.stringify({ local: own(localStorage), session: own(sessionStorage), missing: [...own(localStorage).filter(k => !m.describeKey(k, 'local')), ...own(sessionStorage).filter(k => !m.describeKey(k, 'session'))] }); })()`));
+    check('the app wrote a fair number of things', found.local.length >= 10, found.local.join(', '));
+    check('and every one of them is described', found.missing.length === 0, found.missing.join(', '));
+    await openPrivacy();
+    check('so the dashboard has nothing of its own that it cannot name', (await ev(`[...document.querySelectorAll('#privacy-body [data-unknown]')].every(li => /mock_/.test(li.textContent))`)) === true, await part('device'));
+    noExceptions();
+  });
+
+  scenario('privacy: the controls beside each part work from the dashboard', async () => {
+    await boot({ seed: seed(PASSWORD, { habits: fullHabits(), profile: fullProfile(), extra: kept }), initScript: spy }); await openPrivacy();
+    await ev(`(() => { const t = document.getElementById('privacy-analytics'); t.checked = false; t.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(400);
+    check('usage data can be switched off here, and Settings agrees', (await ev(`localStorage.getItem('habitly_analytics')`)) === 'off' && (await ev(`document.getElementById('analytics-toggle').checked`)) === false);
+    const before = await ev(`(window.__mockEvents || []).length`);
+    await ev(`document.querySelector('#privacy-body [data-part="reminders"] button').click()`); await sleep(700);
+    check('a reminder device can be removed here', !('fcmToken' in await stored()) && Object.keys((await stored()).devices || {}).length === 0 && /No device/i.test(await part('reminders')), JSON.stringify(await stored()) + ' ' + await part('reminders'));
+    check('with usage data off, nothing more was recorded', (await ev(`(window.__mockEvents || []).length`)) === before);
+    await click('privacy-download'); await sleep(1200);
+    check('everything can be downloaded from here', (await ev(`window.__files.join()`)) === 'habitly-everything-' + day(0) + '.json', await ev(`window.__files.join()`));
+    await click('privacy-delete'); await sleep(900);
+    check('deleting the account leads to its own dialog, which asks first', (await visible('#account-modal')) && (await text('#account-title')) === 'Delete your account' && !(await visible('#privacy-modal')) && (await state()).user);
+    await click('account-cancel'); await sleep(300);
+    check('and cancelling there deletes nothing', (await state()).h.length === 3);
+    noExceptions();
+  });
+
+  scenario('privacy: clearing this device signs out and removes what was kept here, not the account', async () => {
+    // What the "server" held just before the device was wiped is passed across the reload in window.name
+    const keep = `const _clear = Storage.prototype.clear; Storage.prototype.clear = function () { if (this === localStorage) window.name = localStorage.getItem('mock_fb_db') || ''; return _clear.call(this); };`;
+    await boot({ seed: seed(PASSWORD, { habits: fullHabits(), profile: fullProfile(), extra: kept }), initScript: keep }); await openPrivacy();
+    await ev(`caches.open('habitly-gen-test').then(c => c.put('/x', new Response('x')))`);
+    await click('privacy-clear'); await sleep(300);
+    check('it asks first, saying what goes and what stays', (await visible('#privacy-clear-yes')) && /signs you out/i.test(await part('device')) && /not deleted/i.test(await part('device')), await part('device'));
+    await click('privacy-clear-no'); await sleep(300);
+    check('Keep changes nothing', !(await visible('#privacy-clear-yes')) && (await ev(`localStorage.getItem('theme')`)) === 'dark' && (await state()).user);
+    await click('privacy-clear'); await sleep(300);
+    await click('privacy-clear-yes');
+    check('after clearing, the sign-in screen is shown', await waitFor(`!!document.getElementById('auth-screen') && !document.getElementById('auth-screen').classList.contains('hidden') && !document.getElementById('loading-screen') && !window.__mockAuth?.currentUser`, 15000));
+    await sleep(500);
+    const left = await ev(`Object.keys(localStorage).filter(k => !k.startsWith('mock_')).join()`);
+    check('nothing that was kept here is left', !/theme|habitly_sound|habitly_notices|habitly_milestones|habitly_reminders|habitly_device/.test(left), left);
+    check('the offline copy of the app is gone too', (await ev(`caches.keys().then(k => k.includes('habitly-gen-test'))`)) === false);
+    const server = JSON.parse((await ev(`window.name`)) || '{}');
+    check('the account and its habits were not touched', Object.keys(server.habits || {}).length === 3 && !!(server.users || {})['u-test'] && server.users['u-test'].xp === 300, JSON.stringify(Object.keys(server.habits || {})));
+    await ev(`window.name = ''`);
+    noExceptions();
+  });
 };

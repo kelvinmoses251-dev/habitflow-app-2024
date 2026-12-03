@@ -1211,7 +1211,7 @@ function initRouter() {
 const ESC_CLOSERS = [   // ordered top of the stack first
   ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
-  ['account-modal', 'account-cancel'], ['import-modal', 'import-cancel'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
+  ['account-modal', 'account-cancel'], ['import-modal', 'import-cancel'], ['privacy-modal', 'privacy-close'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
   ['habit-sheet', 'habit-cancel'], ['timer-modal', 'timer-close'], ['all-done-overlay', 'all-done-close'],
   ['focus-view', 'focus-exit'],
@@ -1575,13 +1575,16 @@ document.getElementById('pw-toggle').addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
-document.getElementById('logout-btn').addEventListener('click', async () => {
+async function signOutHere() {
   // A signed-out device must not keep getting this person's reminders. Wait briefly (the write needs the
   // signed-in session), but never let a slow or offline network block signing out.
   await Promise.race([removePushToken().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   if (unsubHabits) { unsubHabits(); unsubHabits = null; }
   allHabits = []; routerReady = false; resetUserState();
   await signOut(auth);
+}
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await signOutHere();
   toast('Signed out');
 });
 
@@ -1740,6 +1743,7 @@ function updateAvatars(user) {
     profilePushToken = (docSnap.exists() && docSnap.data().fcmToken) || null;
     profileReminders = docSnap.exists() ? (({ fcmToken, devices, remindAt, quietDays }) => ({ fcmToken, devices, remindAt, quietDays }))(docSnap.data()) : {};
     if (remindersMod || location.hash === '#profile') drawReminderSettings();
+    if (privacyMod) privacyMod.refresh();
     if (docSnap.exists()) {
       const uData = docSnap.data();
       if (uData.avatar) photoURL = uData.avatar;
@@ -4327,13 +4331,38 @@ async function drawReminderSettings() {
   m.draw({
     profile: profileReminders, deviceId: deviceId(), today: todayStr(), hourLabel, track,
     save: (change, what) => backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), change, { merge: true }), what),
-    removeDevice(id, mine) {
-      if (mine) { setRemindersWanted(false); devicePushToken = null; document.getElementById('notif-toggle').checked = false; }
-      backgroundWrite(saveProfileChange(m.removeChange(profileReminders, id)), 'remove that device');
-      toast(mine ? 'Reminders turned off on this device' : 'That device will get no more reminders', 'info');
+    removeDevice: removeReminderDevice,
+  });
+}
+// Take a device off the list (id null: the one token of a profile from before the list). Removing this device
+// also switches its reminders off here.
+async function removeReminderDevice(id, mine) {
+  const m = remindersMod || await loadReminders();
+  if (!m || !currentUser) return;
+  if (mine) { setRemindersWanted(false); devicePushToken = null; document.getElementById('notif-toggle').checked = false; }
+  backgroundWrite(saveProfileChange(m.removeChange(profileReminders, id)), 'remove that device');
+  toast(mine ? 'Reminders turned off on this device' : 'That device will get no more reminders', 'info');
+}
+
+// ── The privacy dashboard (privacy.js, fetched when first opened): everything stored, with its controls ──
+let privacyMod = null;
+async function openPrivacy() {
+  if (!currentUser) return;
+  try { privacyMod ||= await import('./privacy.js?v=1'); await loadReminders(); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  const uid = currentUser.uid;
+  privacyMod.open({
+    user: currentUser, db, today: todayStr(), toast, track, habits: () => allHabits, profile: () => profileReminders, deviceId: () => deviceId(),
+    signOut: signOutHere, removeDevice: removeReminderDevice,
+    deleteAccount: () => openAccount('delete'),
+    downloadEverything: () => document.getElementById('export-all-btn').click(),
+    stored: async () => {
+      const [profile, mine] = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(query(collection(db, 'habits'), where('userId', '==', uid)))]);
+      return { profile: profile.exists() ? profile.data() : {}, habits: mine.docs.map(d => ({ id: d.id, ...d.data() })) };
     },
   });
 }
+document.getElementById('privacy-open')?.addEventListener('click', openPrivacy);
 
 // Stop reminders to this device: its entry in the list goes, and the single token too if it is this device's own
 // (it moves to another of the person's devices when there is one).

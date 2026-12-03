@@ -77,6 +77,9 @@ export function waitForPendingWrites() {
   if (W.__mockEarlier) return new Promise(resolve => { W.__mockEarlierDone = () => { W.__mockEarlier = false; resolve(); }; });
   return W.__mockOffline && waiting.length ? new Promise(resolve => waiting.push(resolve)) : Promise.resolve();
 }
+// Clearing a device: the app shuts Firestore down and wipes its offline copy. Recorded for tests, nothing more.
+export async function terminate() { W.__mockTerminated = true; }
+export async function clearIndexedDbPersistence() { W.__mockCacheCleared = true; }
 export const collection = (_db, name) => ({ kind: 'col', name });
 export const doc = (_db, name, id) => ({ kind: 'doc', name, id });
 export const where = (f, op, v) => ({ f, op, v });

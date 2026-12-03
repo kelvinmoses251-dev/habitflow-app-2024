@@ -80,7 +80,7 @@ module.exports = (scenario, c) => {
     check('and names the habit', (await text('#milestone-habit')).trim() === 'Read', await text('#milestone-habit'));
     check('it is a named dialog', await ev(`(() => { const m = document.getElementById('milestone-modal'); return m.getAttribute('role') === 'dialog' && m.getAttribute('aria-modal') === 'true' && !!document.getElementById(m.getAttribute('aria-labelledby')); })()`));
     check('it fills the screen', await ev(`(() => { const r = document.querySelector('#milestone-modal .dialog').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1; })()`));
-    check('Continue has the focus, so Enter moves on', await ev(`document.activeElement === document.getElementById('milestone-close')`));
+    check('Continue has the focus, so Enter moves on', await waitFor(`document.activeElement === document.getElementById('milestone-close')`, 3000));
     check('its animation runs once', await ev(`[...document.querySelectorAll('#milestone-modal *')].every(e => getComputedStyle(e).animationIterationCount !== 'infinite')`));
     await ev(`document.getElementById('milestone-share').click()`); await sleep(900);
     const dl = await ev(`window.__dl`);

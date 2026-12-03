@@ -895,6 +895,32 @@
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="setting-text"><span class="setting-label">Daily reminders</span><span class="setting-desc">A notification when habits are still open.</span></span></div>
               <label class="toggle"><input type="checkbox" id="notif-toggle" aria-label="Daily reminders"><span class="toggle-track"></span></label>
             </div>
+            <div class="setting-row setting-row-wrap">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="setting-text"><span class="setting-label" id="remind-times-label">Reminder times</span><span class="setting-desc">Up to three times a day, on the hour</span></span></div>
+              <div id="remind-times" class="remind-times" role="group" aria-labelledby="remind-times-label">
+                <select aria-label="First reminder time"></select>
+                <select aria-label="Second reminder time"></select>
+                <select aria-label="Third reminder time"></select>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="setting-text"><span class="setting-label" id="quiet-days-label">Quiet days</span><span class="setting-desc">Days of the week with no reminders at all</span></span></div>
+              <div id="quiet-days" class="quiet-days" role="group" aria-labelledby="quiet-days-label">
+                <label class="day-chip"><input type="checkbox" value="1" aria-label="No reminders on Mondays" /><span>Mon</span></label>
+                <label class="day-chip"><input type="checkbox" value="2" aria-label="No reminders on Tuesdays" /><span>Tue</span></label>
+                <label class="day-chip"><input type="checkbox" value="3" aria-label="No reminders on Wednesdays" /><span>Wed</span></label>
+                <label class="day-chip"><input type="checkbox" value="4" aria-label="No reminders on Thursdays" /><span>Thu</span></label>
+                <label class="day-chip"><input type="checkbox" value="5" aria-label="No reminders on Fridays" /><span>Fri</span></label>
+                <label class="day-chip"><input type="checkbox" value="6" aria-label="No reminders on Saturdays" /><span>Sat</span></label>
+                <label class="day-chip"><input type="checkbox" value="0" aria-label="No reminders on Sundays" /><span>Sun</span></label>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-phone"/></svg><span class="setting-text"><span class="setting-label" id="remind-devices-label">Devices with reminders</span><span class="setting-desc">Every phone or computer that gets your reminders</span></span></div>
+              <ul id="remind-devices" class="remind-devices" aria-labelledby="remind-devices-label"></ul>
+              <p id="remind-devices-none" class="setting-hint" hidden>No device has reminders on. Switch on Daily reminders to add this one.</p>
+            </div>
+            <p class="setting-hint">One notification at each time, on every device listed, and only while something is still open that day. A habit with its own reminder time is named at that time instead. Nothing is sent on a quiet day.</p>
           </section>
 
           <section class="settings-group" data-group="habits" aria-labelledby="sg-habits">
@@ -963,10 +989,39 @@
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="setting-text"><span class="setting-label">Share anonymous usage data</span><span class="setting-desc">Counts of which features get used. Never what you type.</span></span></div>
               <label class="toggle"><input type="checkbox" id="analytics-toggle" aria-label="Share anonymous usage data" checked><span class="toggle-track"></span></label>
             </div>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="setting-text"><span class="setting-label">Import habits</span><span class="setting-desc">Bring habits in from a CSV file, after a preview</span></span></div>
+              <button id="import-btn" class="btn-link" type="button">Choose a CSV file</button>
+              <input type="file" id="import-file" class="hidden" accept=".csv,text/csv,text/plain" aria-label="A CSV file of habits to import" tabindex="-1" />
+            </div>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-download"/></svg><span class="setting-text"><span class="setting-label">All your data</span><span class="setting-desc">One file with everything stored for your account</span></span></div>
+              <button id="export-all-btn" class="btn-link" type="button">Download<span class="sr-only"> everything stored, as one file</span></button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-shield"/></svg><span class="setting-text"><span class="setting-label">Privacy: what is stored</span><span class="setting-desc">See everything Habitly keeps, with a control for each</span></span></div>
+              <button id="privacy-open" class="btn-link" type="button">View<span class="sr-only"> everything Habitly stores, with its controls</span></button>
+            </div>
           </section>
 
           <section class="settings-group" data-group="account" aria-labelledby="sg-account">
             <h3 id="sg-account">Account</h3>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="setting-text"><span class="setting-label">Name</span><span class="setting-desc">The name shown on your profile</span></span></div>
+              <button id="account-name-btn" class="btn-link" type="button">Change<span class="sr-only"> your name</span></button>
+            </div>
+            <div class="setting-row" id="account-email-row" hidden>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-edit"/></svg><span class="setting-text"><span class="setting-label">Email address</span><span class="setting-desc">Change it, confirmed from the new address</span></span></div>
+              <button id="account-email-btn" class="btn-link" type="button">Change<span class="sr-only"> your email address</span></button>
+            </div>
+            <div class="setting-row" id="account-password-row" hidden>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="setting-text"><span class="setting-label">Password</span><span class="setting-desc">Change it, using your current one</span></span></div>
+              <button id="account-password-btn" class="btn-link" type="button">Change<span class="sr-only"> your password</span></button>
+            </div>
+            <div class="setting-row" id="account-google-row" hidden>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="setting-text"><span class="setting-label">Email and password</span><span class="setting-desc">How this account signs in</span></span></div>
+              <span class="setting-val setting-note">You sign in with Google, so both are managed in your Google account.</span>
+            </div>
             <div class="setting-row" data-keywords="log out logout">
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="setting-text"><span class="setting-label">Sign out</span><span class="setting-desc">Leave your account on this device.</span></span></div>
               <button id="logout-btn" class="btn-link" type="button">Sign out</button>
@@ -1277,6 +1332,56 @@
     </div>
     <div class="dialog-actions">
       <button id="confirm-export-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Account: name, email address, password and deleting, in one dialog (account.js, fetched when first opened) -->
+<div id="account-modal" class="modal hidden" data-sticky role="dialog" aria-modal="true" aria-labelledby="account-title">
+  <div class="dialog dialog-narrow">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="account-title">Your account</h2>
+    <p class="dialog-text" id="account-text"></p>
+    <form id="account-form" class="account-form" novalidate>
+      <label class="account-field" id="account-name-field"><span>Name</span><input type="text" id="account-name" maxlength="40" autocomplete="name" /></label>
+      <label class="account-field" id="account-email-field"><span>New email address</span><input type="email" id="account-email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" /></label>
+      <label class="account-field" id="account-current-field"><span>Current password</span><input type="password" id="account-current" autocomplete="current-password" /></label>
+      <label class="account-field" id="account-new-field"><span>New password</span><input type="password" id="account-new" autocomplete="new-password" /></label>
+      <button id="account-reset" class="btn-link account-reset" type="button" hidden>Forgot it? Email me a reset link</button>
+      <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button id="account-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
+        <button id="account-save" class="btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Import habits: what a chosen file would add, shown before anything is stored (data-import.js) -->
+<div id="import-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="import-title">
+  <div class="dialog dialog-scroll">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="import-title">Import habits</h2>
+    <p class="dialog-text" id="import-summary" aria-live="polite"></p>
+    <p class="account-note" id="import-note"></p>
+    <div id="import-lists" class="import-lists"></div>
+    <div class="dialog-actions">
+      <button id="import-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
+      <button id="import-confirm" class="btn-primary" type="button" hidden>Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Privacy dashboard: everything stored, with the control for each beside it. Filled in by privacy.js -->
+<div id="privacy-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+  <div class="dialog dialog-scroll privacy-dialog">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="privacy-title">What Habitly stores</h2>
+    <p class="dialog-text">Everything kept about you, where it is kept, and the control for each.</p>
+    <div id="privacy-body" class="privacy-body"></div>
+    <p class="privacy-policy"><a href="/privacy.html">Read the privacy policy</a></p>
+    <div class="dialog-actions">
+      <button id="privacy-close" data-dismiss class="btn-secondary" type="button">Close</button>
     </div>
   </div>
 </div>

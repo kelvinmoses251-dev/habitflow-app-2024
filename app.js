@@ -451,6 +451,7 @@ function resetUserState() {
   userAllDoneBonusDate = null;
   userDocLoaded = false;
   profilePushToken = null;
+  profileReminders = {};
   devicePushToken = null;
   profileHasXP = true;
   habitsLoaded = false;
@@ -1219,7 +1220,7 @@ function initRouter() {
 const ESC_CLOSERS = [   // ordered top of the stack first
   ['palette', 'palette-close'], ['help-modal', 'help-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
-  ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
+  ['account-modal', 'account-cancel'], ['import-modal', 'import-cancel'], ['privacy-modal', 'privacy-close'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
   ['habit-sheet', 'habit-cancel'], ['timer-modal', 'timer-close'], ['all-done-overlay', 'all-done-close'],
   ['focus-view', 'focus-exit'],
@@ -1583,13 +1584,16 @@ document.getElementById('pw-toggle').addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
-document.getElementById('logout-btn').addEventListener('click', async () => {
+async function signOutHere() {
   // A signed-out device must not keep getting this person's reminders. Wait briefly (the write needs the
   // signed-in session), but never let a slow or offline network block signing out.
   await Promise.race([removePushToken().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   if (unsubHabits) { unsubHabits(); unsubHabits = null; }
   allHabits = []; routerReady = false; resetUserState();
   await signOut(auth);
+}
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await signOutHere();
   toast('Signed out');
 });
 
@@ -1744,6 +1748,9 @@ function updateAvatars(user) {
   userProfileUnsubscribe = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
     let photoURL = user.photoURL;
     profilePushToken = (docSnap.exists() && docSnap.data().fcmToken) || null;
+    profileReminders = docSnap.exists() ? (({ fcmToken, devices, remindAt, quietDays }) => ({ fcmToken, devices, remindAt, quietDays }))(docSnap.data()) : {};
+    if (remindersMod || location.hash === '#profile') drawReminderSettings();
+    if (privacyMod) privacyMod.refresh();
     if (docSnap.exists()) {
       const uData = docSnap.data();
       if (uData.avatar) photoURL = uData.avatar;
@@ -4031,6 +4038,8 @@ function renderProfile() {
   const since = memberSince(currentUser.metadata && currentUser.metadata.creationTime);
   document.getElementById('s-member-since').textContent = since;
   document.getElementById('profile-since').hidden = !since;
+  drawAccountRows();
+  drawReminderSettings();
   updateXPUI();
   updateStreakShieldUI();
   applySettingsSearch();                 // rows come and go: sections with nothing on show stay out of sight
@@ -4239,59 +4248,81 @@ if (confirmExportYes) {
   confirmExportYes.addEventListener('click', executeDataExport);
 }
 
-const delAccBtn = document.getElementById('delete-account-btn');
-if (delAccBtn) {
-  delAccBtn.addEventListener('click', async () => {
-    if (!confirm('Are you sure you want to completely delete your account and all your habits? This cannot be undone.')) return;
-    const user = currentUser;
-    delAccBtn.disabled = true;
-    let erasing = false;
-    try {
-      // 1) Check everything that could stop us BEFORE erasing anything. Firebase only deletes a login that
-      //    signed in within the last few minutes, and deletes must reach the server, so being offline or
-      //    having an old sign-in used to leave people with their data gone and their account still there.
-      if (!navigator.onLine) {
-        toast('You are offline. Connect to the internet to delete your account.', 'error', 6000);
-        return;
-      }
-      const { authTime } = await user.getIdTokenResult(true);
-      if (Date.now() - new Date(authTime).getTime() > 4 * 60000) {
-        toast('For security, please sign out and sign back in, then delete your account straight away.', 'error', 8000);
-        return;
-      }
-
-      // 2) Stop everything that writes to this account, so the profile is not re-created behind us.
-      erasing = true;
-      deletingAccount = true;
-      if (unsubHabits) { unsubHabits(); unsubHabits = null; }
-      if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
-
-      // 3) Erase every habit this account owns (asked from the server, so "Recently deleted" ones are included).
-      const mine = await getDocs(query(collection(db, 'habits'), where('userId', '==', user.uid)));
-      await Promise.all(mine.docs.map(d => deleteDoc(doc(db, 'habits', d.id))));
-      await deleteDoc(doc(db, 'users', user.uid));
-
-      // 4) Finally the login itself.
-      await deleteUser(user);
-      toast('Account deleted.', 'info');
-    } catch (err) {
-      console.warn('Account deletion failed:', err);
-      toast(err.code === 'auth/requires-recent-login'
-        ? 'For security, please sign out and sign back in, then delete your account straight away.'
-        : erasing ? 'Could not finish deleting your account. Check your connection and tap Delete again.'
-                  : 'Could not start deleting your account. Check your connection and try again.', 'error', 8000);
-      if (erasing && currentUser && currentUser.uid === user.uid) {
-        // Still signed in: bring the app back to life so Delete can be retried
-        deletingAccount = false;
-        updateAvatars(user);
-        subscribeToHabits();
-      }
-    } finally {
+// ── Account: name, email, password, deleting (account.js, fetched when first opened) ──
+// Erases everything this account owns, then the login. Whoever calls this has already confirmed who the person is
+// (account.js), because Firebase only deletes a login that signed in within the last few minutes. True when done.
+async function eraseAccount(user) {
+  deletingAccount = true;
+  try {
+    // 1) Stop everything that writes to this account, so the profile is not re-created behind us.
+    if (unsubHabits) { unsubHabits(); unsubHabits = null; }
+    if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
+    // 2) Erase every habit this account owns (asked from the server, so "Recently deleted" ones are included).
+    const mine = await getDocs(query(collection(db, 'habits'), where('userId', '==', user.uid)));
+    await Promise.all(mine.docs.map(d => deleteDoc(doc(db, 'habits', d.id))));
+    await deleteDoc(doc(db, 'users', user.uid));
+    // 3) Finally the login itself.
+    await deleteUser(user);
+    toast('Account deleted.', 'info');
+    return true;
+  } catch (err) {
+    console.warn('Account deletion failed:', err);
+    if (currentUser && currentUser.uid === user.uid) {
+      // Still signed in: bring the app back to life so Delete can be retried
       deletingAccount = false;
-      delAccBtn.disabled = false;
+      updateAvatars(user);
+      subscribeToHabits();
     }
+    return false;
+  } finally {
+    deletingAccount = false;
+  }
+}
+let accountMod = null;
+async function openAccount(mode) {
+  if (!currentUser) return;
+  try { accountMod ||= await import('./account.js?v=1'); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  accountMod.open(mode, {
+    auth, user: currentUser, toast, setBusy, setFieldError, clearFieldError, track, erase: eraseAccount,
+    nameChanged(name) {
+      backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), { displayName: name }, { merge: true }), 'save your name', true);
+      updateAvatars(currentUser);
+      renderProfile();
+    },
   });
 }
+// Email and password belong to accounts that have a password; one that signs in with Google is told where they live.
+function drawAccountRows() {
+  const ways = Array.isArray(currentUser.providerData) ? currentUser.providerData.map(p => p && p.providerId) : [];
+  const password = ways.includes('password');
+  document.getElementById('account-email-row').hidden = !password;
+  document.getElementById('account-password-row').hidden = !password;
+  document.getElementById('account-google-row').hidden = password || !ways.includes('google.com');
+}
+for (const [id, mode] of [['account-name-btn', 'name'], ['account-email-btn', 'email'], ['account-password-btn', 'password'], ['delete-account-btn', 'delete']])
+  document.getElementById(id)?.addEventListener('click', () => openAccount(mode));
+
+// ── Import habits, and everything in one file (data-import.js with data-io.js, fetched when first asked for) ──
+let dataMod = null;
+async function withData(run) {
+  if (!currentUser) return;
+  try { dataMod ||= await import('./data-import.js?v=1'); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  const uid = currentUser.uid;
+  run(dataMod, {
+    user: currentUser, habits: () => allHabits, today: todayStr(), toast, track, download: downloadText,
+    cats: Object.keys(CATS).map(key => ({ key, label: CATS[key].label })),
+    add: habit => backgroundWrite(addDoc(collection(db, 'habits'), habit), 'import your habits'),
+    // Asked from the server, so habits in "Recently deleted" are included
+    stored: async () => {
+      const [profile, mine] = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(query(collection(db, 'habits'), where('userId', '==', uid)))]);
+      return { profile: profile.exists() ? profile.data() : {}, habits: mine.docs.map(d => ({ id: d.id, ...d.data() })) };
+    },
+  });
+}
+document.getElementById('import-btn')?.addEventListener('click', () => withData((m, ctx) => m.chooseFile(ctx)));
+document.getElementById('export-all-btn')?.addEventListener('click', () => withData((m, ctx) => m.downloadEverything(ctx)));
 
 // ── Push Notifications ────────────────────────────────────
 const VAPID_KEY = "BE5rwPAdz5SJaPh4ML2Mqb8L-Ecdqj6lBjxpmMEt8T8VCkhvx3IjJuJ2GV5pa_80-YxE2rXXZ4SJbKGLAP-es1k";
@@ -4315,11 +4346,76 @@ let devicePushToken = null;    // this browser's push token, once registered in 
 let profilePushToken = null;   // the token saved on the profile (may belong to another device)
 const userTimeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (_) { return null; } };
 
-// Stop reminders to this device. Only removes the saved token if it is this device's own.
+// Reminder settings (reminders.js, fetched when reminders are set up or Profile shows them): the hours, the quiet
+// days and the list of devices, all optional fields on the profile. profileReminders is the profile's copy of them.
+let profileReminders = {};
+let remindersMod = null, remindersLoading = null;
+const loadReminders = () => (remindersLoading ||= import('./reminders.js?v=1').then(m => (remindersMod = m), () => { remindersLoading = null; return null; }));
+// This device's name in the list of devices: random, made here, and kept on this device only.
+let sessionDeviceId = null;
+function deviceId(make) {
+  try { const kept = localStorage.getItem('habitly_device'); if (kept) return kept; } catch (_) {}
+  if (!sessionDeviceId && make) { sessionDeviceId = make(); try { localStorage.setItem('habitly_device', sessionDeviceId); } catch (_) {} }
+  return sessionDeviceId;
+}
+// A change from reminders.js, stored: merged into the profile, with null meaning "delete this".
+function saveProfileChange(change) {
+  if (!currentUser || !change || !Object.keys(change).length) return Promise.resolve();
+  const gone = v => (v === null ? deleteField() : v);
+  const data = { ...change };
+  if ('fcmToken' in data) data.fcmToken = gone(data.fcmToken);
+  if (data.devices) data.devices = Object.fromEntries(Object.entries(data.devices).map(([id, d]) => [id, gone(d)]));
+  return setDoc(doc(db, 'users', currentUser.uid), data, { merge: true });
+}
+async function drawReminderSettings() {
+  const m = remindersMod || await loadReminders();
+  if (!m || !currentUser) return;
+  m.draw({
+    profile: profileReminders, deviceId: deviceId(), today: todayStr(), hourLabel, track,
+    save: (change, what) => backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), change, { merge: true }), what),
+    removeDevice: removeReminderDevice,
+  });
+}
+// Take a device off the list (id null: the one token of a profile from before the list). Removing this device
+// also switches its reminders off here.
+async function removeReminderDevice(id, mine) {
+  const m = remindersMod || await loadReminders();
+  if (!m || !currentUser) return;
+  if (mine) { setRemindersWanted(false); devicePushToken = null; document.getElementById('notif-toggle').checked = false; }
+  backgroundWrite(saveProfileChange(m.removeChange(profileReminders, id)), 'remove that device');
+  toast(mine ? 'Reminders turned off on this device' : 'That device will get no more reminders', 'info');
+}
+
+// ── The privacy dashboard (privacy.js, fetched when first opened): everything stored, with its controls ──
+let privacyMod = null;
+async function openPrivacy() {
+  if (!currentUser) return;
+  try { privacyMod ||= await import('./privacy.js?v=1'); await loadReminders(); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  const uid = currentUser.uid;
+  privacyMod.open({
+    user: currentUser, db, today: todayStr(), toast, track, habits: () => allHabits, profile: () => profileReminders, deviceId: () => deviceId(),
+    signOut: signOutHere, removeDevice: removeReminderDevice,
+    deleteAccount: () => openAccount('delete'),
+    downloadEverything: () => document.getElementById('export-all-btn').click(),
+    stored: async () => {
+      const [profile, mine] = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(query(collection(db, 'habits'), where('userId', '==', uid)))]);
+      return { profile: profile.exists() ? profile.data() : {}, habits: mine.docs.map(d => ({ id: d.id, ...d.data() })) };
+    },
+  });
+}
+document.getElementById('privacy-open')?.addEventListener('click', openPrivacy);
+
+// Stop reminders to this device: its entry in the list goes, and the single token too if it is this device's own
+// (it moves to another of the person's devices when there is one).
 function removePushToken() {
-  if (!currentUser || !devicePushToken || profilePushToken !== devicePushToken) return Promise.resolve();
+  if (!currentUser || !devicePushToken) return Promise.resolve();
+  const token = devicePushToken;
   devicePushToken = null;
-  return updateDoc(doc(db, 'users', currentUser.uid), { fcmToken: deleteField() });
+  if (!remindersMod) return profilePushToken === token ? updateDoc(doc(db, 'users', currentUser.uid), { fcmToken: deleteField() }) : Promise.resolve();
+  const mine = Object.entries(profileReminders.devices || {}).find(([, d]) => d && d.token === token);
+  if (!mine && profilePushToken !== token) return Promise.resolve();
+  return saveProfileChange(remindersMod.removeChange(profileReminders, mine ? mine[0] : null));
 }
 
 const NOTIF_ASKED_KEY = 'habitly_notif_asked';
@@ -4358,11 +4454,15 @@ async function requestNotificationPermission() {
     const token = await getToken(messaging, { vapidKey: VAPID_KEY });
     if (!token || !currentUser) return;
     devicePushToken = token;
+    // This device joins the list of devices that get reminders (reminders.js). The profile is read first when it has
+    // not arrived yet, so a token saved by another device is kept as an entry of its own instead of being replaced.
+    const uid = currentUser.uid, m = await loadReminders();
+    let known = profileReminders;
+    if (m && !userDocLoaded) { try { const snap = await getDoc(doc(db, 'users', uid)); known = snap.exists() ? snap.data() : {}; } catch (_) { /* offline: what we have */ } }
+    if (!currentUser || currentUser.uid !== uid || devicePushToken !== token) return;       // signed out or switched off meanwhile
+    const change = m ? m.registerChange(known, { id: deviceId(m.newDeviceId), token, label: m.deviceLabel(navigator.userAgent), today: todayStr() }) : { fcmToken: token };
     // tz lets the reminder job work in the user's own day and send at their morning / evening
-    backgroundWrite(setDoc(doc(db, 'users', currentUser.uid),
-      { fcmToken: token, email: currentUser.email, tz: userTimeZone() },
-      { merge: true }
-    ), 'turn on reminders', true);
+    backgroundWrite(saveProfileChange({ ...change, email: currentUser.email, tz: userTimeZone() }), 'turn on reminders', true);
   } catch (err) {
     console.warn('Notification setup:', err.message);
   }

@@ -1979,3 +1979,54 @@ button.profile-ava-wrap { display: block; padding: 0; border: 0; border-radius: 
 #help-none .btn-link { min-height: 44px; }
 .help-contact { padding-top: var(--sp-3); border-top: 1px solid var(--border); font-size: var(--fs-ui); color: var(--text-2); }
 .help-contact a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── Batch 9, track C: account, data, reminders and privacy ───────────────────────────────────────────────
+   Rows added to Profile by this track sit in .settings-group sections; the dialogs are ordinary .modal sheets. */
+.settings-group { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.settings-group-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); padding: var(--sp-4) 0 var(--sp-1); }
+.settings-group .setting-row .btn-link { min-height: 44px; min-width: 44px; flex: none; }
+.setting-note { flex: 1 1 12rem; max-width: 22rem; font-variant-numeric: normal; line-height: var(--lh-snug); }
+.account-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.account-field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
+.account-field[hidden] { display: none; }
+.account-field .field-msg { margin-top: 0; font-weight: 400; }
+.account-reset { align-self: flex-start; min-height: 44px; margin-left: -.5rem; }
+.account-reset[hidden] { display: none; }
+.account-note { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.account-note:empty { display: none; }
+.btn-primary.btn-danger { background: var(--danger); color: var(--surface); }
+.btn-primary.btn-danger:hover, .btn-primary.btn-danger:active { background: var(--danger); opacity: .9; }
+.import-lists { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.import-lists:empty { display: none; }
+.import-group h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin-bottom: var(--sp-1); }
+.import-group ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); }
+.import-group li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); font-size: var(--fs-ui); overflow-wrap: anywhere; min-width: 0; }
+.import-group li:last-child { border-bottom: 0; }
+.import-detail { color: var(--text-2); font-size: var(--fs-sm); }
+.setting-hint { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; padding: var(--sp-2) 0 var(--sp-3); }
+.setting-hint[hidden] { display: none; }
+.setting-row .setting-hint { flex: 1 1 100%; padding: 0; }
+.remind-times { flex: 1 1 15rem; max-width: 24rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.remind-times select { min-height: 44px; padding-left: var(--sp-2); padding-right: var(--sp-1); }
+.quiet-days { flex: 1 1 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); }
+.remind-devices { flex: 1 1 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.remind-devices:empty { display: none; }
+.remind-devices li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 44px; min-width: 0; }
+.remind-device { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.remind-device strong { font-weight: 500; }
+.remind-device span { font-size: var(--fs-sm); color: var(--text-2); }
+.privacy-body { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.privacy-part h3 { font-size: var(--fs-base); font-weight: 600; margin-bottom: var(--sp-2); }
+.privacy-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); }
+.privacy-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); min-width: 0; }
+.privacy-list li:last-child { border-bottom: 0; }
+.privacy-list strong { grid-column: 1; font-size: var(--fs-ui); font-weight: 500; overflow-wrap: anywhere; }
+.privacy-list li > span { grid-column: 1; font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.privacy-list li > button, .privacy-list li > .toggle { grid-column: 2; grid-row: 1 / span 2; }
+.privacy-list .btn-link { min-height: 44px; min-width: 44px; }
+.privacy-controls { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.privacy-controls > button { min-height: 44px; }
+.privacy-ask { flex: 1 1 100%; font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; }
+.btn-secondary.privacy-danger { color: var(--danger); }
+.privacy-policy { font-size: var(--fs-sm); }
+.privacy-policy a { color: var(--primary-ink); display: inline-flex; align-items: center; min-height: 44px; }

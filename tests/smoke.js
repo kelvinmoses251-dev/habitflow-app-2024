@@ -161,6 +161,8 @@ function check(name, cond, detail) {
 
   console.log(`\n${failed ? '✗' : '✓'} ${passed} passed, ${failed} failed`);
   if (failed) failures.forEach(f => console.log('  - ' + f));
+  // On GitHub the failures are also written as an annotation, which can be read without opening the log
+  if (failed && process.env.GITHUB_ACTIONS) console.log('::error title=Browser tests::' + failures.slice(0, 25).map(f => f.slice(0, 220)).join('%0A'));
   cleanup();
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

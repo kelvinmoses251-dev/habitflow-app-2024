@@ -63,6 +63,7 @@ function afterLoad(load, draw, what) {
   });
 }
 import { createSounds, SOUND_THEMES, soundTheme } from "./sounds.js?v=1";
+import { initLook } from "./personalise.js?v=1";
 watchDialogs();   // one behaviour for every dialog: focus, scroll lock, backdrop and drag dismissal
 
 // ── Firebase Init ────────────────────────────────────────
@@ -4036,6 +4037,10 @@ if (darkModeToggle) {
     if (location.hash === '#stats') renderStats();
   });
 }
+
+// Accent colour, density and text size (personalise.js): kept on this device. Charts read their colours from the
+// page, so they are drawn again when the accent changes.
+initLook({ onChange: (_, what) => { if (what !== 'accent') return; renderHabits(); if (location.hash === '#stats') renderStats(); } });
 
 const soundToggle = document.getElementById('sound-toggle');
 if (soundToggle) {

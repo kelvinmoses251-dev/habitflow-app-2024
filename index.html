@@ -30,6 +30,9 @@
       if (dark) document.documentElement.setAttribute('data-theme', 'dark');
       // Someone who has used the app before most likely lands in it: draw the app's shape while it loads, not the landing page's
       if (localStorage.getItem('habitly_returning')) document.documentElement.setAttribute('data-returning', '1');
+      // How this device likes the app to look (personalise.js): only known values, and a default sets nothing
+      var look = { accent: ['blue', 'teal', 'green', 'copper', 'rose'], density: ['compact'], text: ['small', 'large', 'larger'] };
+      for (var k in look) { var v = localStorage.getItem('habitly_' + k); if (look[k].indexOf(v) >= 0) document.documentElement.setAttribute('data-' + k, v); }
     } catch (e) {} })();
   </script>
 
@@ -62,6 +65,7 @@
   <link rel="modulepreload" href="sync.js?v=1" />
   <link rel="modulepreload" href="notices.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
+  <link rel="modulepreload" href="personalise.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -931,6 +935,38 @@
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-label">Export data</span></div>
               <button id="export-data-btn" class="btn-link" type="button">Download PDF</button>
             </div>
+
+            <!-- Track B (batch 9): self-contained settings groups, to be moved into the Profile sections on merge -->
+            <section class="settings-group" data-group="appearance" aria-labelledby="sg-appearance">
+              <h3 class="settings-group-title" id="sg-appearance">Appearance</h3>
+              <div class="setting-row setting-row-wrap" id="accent-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-drop"/></svg><span class="setting-label" id="accent-label">Accent colour</span></div>
+                <div class="accent-swatches" role="radiogroup" aria-labelledby="accent-label">
+                  <label class="accent-swatch" data-accent="indigo"><input type="radio" name="accent" value="indigo" checked><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Indigo</span></label>
+                  <label class="accent-swatch" data-accent="blue"><input type="radio" name="accent" value="blue"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Blue</span></label>
+                  <label class="accent-swatch" data-accent="teal"><input type="radio" name="accent" value="teal"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Teal</span></label>
+                  <label class="accent-swatch" data-accent="green"><input type="radio" name="accent" value="green"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Green</span></label>
+                  <label class="accent-swatch" data-accent="copper"><input type="radio" name="accent" value="copper"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Copper</span></label>
+                  <label class="accent-swatch" data-accent="rose"><input type="radio" name="accent" value="rose"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Rose</span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap" id="density-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-list"/></svg><span class="setting-label" id="density-label">Density</span></div>
+                <div class="look-chips look-chips-2" role="radiogroup" aria-labelledby="density-label">
+                  <label class="day-chip"><input type="radio" name="density" value="comfortable" checked><span>Comfortable</span></label>
+                  <label class="day-chip"><input type="radio" name="density" value="compact"><span>Compact</span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap" id="text-size-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-edit"/></svg><span class="setting-label" id="text-size-label">Text size</span></div>
+                <div class="look-chips look-chips-4" role="radiogroup" aria-labelledby="text-size-label">
+                  <label class="day-chip"><input type="radio" name="text" value="small"><span>Small</span></label>
+                  <label class="day-chip"><input type="radio" name="text" value="default" checked><span>Default</span></label>
+                  <label class="day-chip"><input type="radio" name="text" value="large"><span>Large</span></label>
+                  <label class="day-chip"><input type="radio" name="text" value="larger"><span>Largest</span></label>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
 

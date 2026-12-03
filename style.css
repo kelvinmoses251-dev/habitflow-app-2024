@@ -148,6 +148,16 @@
   --seg-active: #34343B;
 }
 
+/* ── Accent choices (Profile, Appearance; personalise.js) ──
+   Each ramp has the same lightness, step for step, as the indigo one, so every pairing that is readable in indigo
+   is readable in all six, in both themes. tests/personalise.test.js works the ratios out from these lines. */
+[data-accent="indigo"] { --a-50: #F4F3FB; --a-100: #EDEBF8; --a-200: #CBC6EC; --a-300: #AFA7F6; --a-400: #8173EE; --a-500: #6657DB; --a-600: #4A3AB8; --a-700: #3E2F9E; --a-800: #322A78; --a-900: #24213D; }
+[data-accent="blue"] { --a-50: #EFF4FB; --a-100: #E5EDF8; --a-200: #B4CCED; --a-300: #7FB3F6; --a-400: #2884ED; --a-500: #036ACD; --a-600: #024F9B; --a-700: #044282; --a-800: #02356C; --a-900: #12253D; }
+[data-accent="teal"] { --a-50: #EDF5F5; --a-100: #E2EFEF; --a-200: #AAD2D1; --a-300: #60BFBE; --a-400: #169393; --a-500: #067878; --a-600: #035959; --a-700: #084B4B; --a-800: #033D3D; --a-900: #032929; }
+[data-accent="green"] { --a-50: #F0F5F1; --a-100: #E6EFE7; --a-200: #B5D1BB; --a-300: #81BE91; --a-400: #259753; --a-500: #007C3D; --a-600: #065C2D; --a-700: #014E24; --a-800: #043F1D; --a-900: #132919; }
+[data-accent="copper"] { --a-50: #FAF2EF; --a-100: #F6EAE4; --a-200: #E7C3B1; --a-300: #E89F7A; --a-400: #D3641B; --a-500: #B04E03; --a-600: #853A03; --a-700: #702F01; --a-800: #5C2602; --a-900: #381E10; }
+[data-accent="rose"] { --a-50: #FBF2F3; --a-100: #F8E9EC; --a-200: #EABFC8; --a-300: #EE97AB; --a-400: #DB567D; --a-500: #C33164; --a-600: #9F0549; --a-700: #86053D; --a-800: #691232; --a-900: #3A1B23; }
+
 /* ── Base ───────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -1891,3 +1901,54 @@ a.rate-row:hover { background: var(--row-hover); }
 
 /* A dialog button that is hidden stays hidden, whatever its button class says about display */
 .modal button[hidden] { display: none; }
+
+/* ═══════════════════════════════════════════════════════
+   BATCH 9, TRACK B: look, region, access (items 83, 87, 88)
+═══════════════════════════════════════════════════════ */
+
+/* ── Settings groups added by this track ── */
+.settings-group { display: flex; flex-direction: column; border-top: 1px solid var(--border); padding-top: var(--sp-4); margin-top: var(--sp-2); }
+.settings-group-title { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.settings-group .setting-row:last-child { border-bottom: 0; }
+.settings-list > .setting-row:has(+ .settings-group) { border-bottom: 0; }
+
+/* ── Item 83: accent colour ── */
+/* The tokens that were written as indigo values follow the chosen ramp (the body carries the theme, so it is named too) */
+html[data-accent], html[data-accent] body {
+  --heat-1: var(--a-200); --heat-2: var(--a-300); --heat-3: var(--a-400); --heat-4: var(--a-600);
+  --ink-primary: var(--a-400); --ink-primary-ink: var(--a-300);
+}
+html[data-accent][data-theme="dark"], html[data-accent] body[data-theme="dark"] {
+  --heat-1: var(--a-800); --heat-2: var(--a-700); --heat-3: var(--a-500); --heat-4: var(--a-300);
+  --hero-bg: color-mix(in srgb, var(--a-900) 70%, var(--n-950)); --hero-line: var(--a-800);
+}
+.accent-swatches { flex: 1 1 264px; max-width: 320px; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); justify-items: center; }
+.accent-swatch { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.accent-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+/* Each swatch carries its own data-accent, so --a-* inside it is that accent's ramp whatever the page is using */
+.accent-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); background: var(--a-600); color: var(--n-0); }
+[data-theme="dark"] .accent-dot { background: var(--a-500); }
+.accent-dot .icon { width: 16px; height: 16px; stroke-width: 2.5; opacity: 0; }
+.accent-swatch input:checked + .accent-dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.accent-swatch input:checked + .accent-dot .icon { opacity: 1; }
+.accent-swatch input:focus-visible + .accent-dot { outline: 2px solid var(--primary-ink); outline-offset: 5px; }
+
+/* ── Item 83: density and text size (the choices are drawn as chips) ── */
+.look-chips { flex: 1 1 210px; max-width: 320px; display: grid; gap: var(--sp-2); }
+.look-chips-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-chips-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.look-chips-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.look-chips .day-chip { padding: 0 var(--sp-1); text-align: center; line-height: var(--lh-tight); }
+@media (max-width: 420px) { .look-chips-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Compact: the larger gaps and paddings come in a step, and rows lose their air. Nothing that is tapped gets
+   smaller: the 44px rules for phones and touch screens are untouched. */
+html[data-density="compact"] { --sp-4: .75rem; --sp-5: 1rem; --sp-6: 1.25rem; --sp-8: 1.5rem; --sp-10: 2rem; --sp-12: 2.5rem; }
+html[data-density="compact"] .habit-item { padding-top: 5px; padding-bottom: 5px; }
+html[data-density="compact"] .setting-row { padding-top: 4px; padding-bottom: 4px; min-height: 44px; }
+
+/* Text size: every size in the app is in rem, so the root size scales all of it */
+html[data-text="small"] { --text-root: 93.75%; }
+html[data-text="large"] { --text-root: 112.5%; }
+html[data-text="larger"] { --text-root: 125%; }
+html[data-text] { font-size: var(--text-root); }

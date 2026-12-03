@@ -195,4 +195,122 @@ module.exports = (scenario, c) => {
     check('choosing it opens Profile at that section', (await ev(`location.hash`)) === '#profile' && await ev(`(() => { const g = document.querySelector('#settings [data-group="sound"]'), r = g.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight && document.activeElement === g.querySelector('h3'); })()`));
     noExceptions();
   });
+
+  // ── 90: the help centre ──────────────────────────────────
+  const guides = () => ev(`JSON.stringify([...document.querySelectorAll('#help-list .help-guide')].map(g => g.dataset.id))`).then(JSON.parse);
+  const helpOpen = () => waitFor(`!document.getElementById('help-modal').classList.contains('hidden') && document.querySelectorAll('#help-list .help-guide').length > 0`, 8000);
+  const typeHelp = async q => { await ev(`(() => { const b = document.getElementById('help-search'); b.focus(); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); })()`); if (q) await send('Input.insertText', { text: q }); await sleep(250); };
+
+  scenario('help: the help centre opens from Profile, lists the guides, and each one opens to its text', async () => {
+    await boot({ seed: seed(record()), hash: '#profile' }); await profile(); await sleep(400);
+    check('the Help section has a Help centre row', (await visible('#settings [data-group="help"] #open-help')) && /Help centre/.test(await text('#settings [data-group="help"]')));
+    await ev(`document.getElementById('open-help').focus(); document.getElementById('open-help').click()`);
+    check('it opens', await helpOpen());
+    check('as a dialog with a title, a handle and a way out', await ev(`(() => { const m = document.getElementById('help-modal'); return m.getAttribute('role') === 'dialog' && m.getAttribute('aria-modal') === 'true' && !!document.getElementById(m.getAttribute('aria-labelledby')) && !!m.querySelector('.dialog > .sheet-handle') && !!m.querySelector('[data-dismiss]'); })()`));
+    const ids = await guides();
+    check('at least twelve guides', ids.length >= 12, ids.length);
+    check('covering what the roadmap asks for', ['add', 'schedule', 'streaks', 'shields', 'reminders', 'offline', 'install', 'export', 'delete-account', 'shortcuts'].every(i => ids.includes(i)), ids.join());
+    check('every guide is a heading with a button, closed to begin with', await ev(`[...document.querySelectorAll('#help-list .help-guide')].every(g => { const b = g.querySelector('h3 > button'), a = g.querySelector('.help-a'); return !!b && b.getAttribute('aria-expanded') === 'false' && b.getAttribute('aria-controls') === a.id && a.hidden && a.getClientRects().length === 0; })`));
+    await ev(`document.querySelector('#help-list [data-id="shields"] button').click()`); await sleep(250);
+    check('pressing one shows its text', (await visible('#help-a-shields')) && /seven days later/.test(await text('#help-a-shields')) && (await ev(`document.getElementById('help-q-shields').getAttribute('aria-expanded')`)) === 'true');
+    check('the others stay closed', (await ev(`[...document.querySelectorAll('#help-list .help-a')].filter(a => !a.hidden).length`)) === 1);
+    await ev(`document.querySelector('#help-list [data-id="shields"] button').click()`); await sleep(200);
+    check('pressing again closes it', !(await visible('#help-a-shields')));
+    check('the guides are text, with no emoji', await ev(`!document.querySelector('#help-list .help-a *:not(p)') && !/\\p{Extended_Pictographic}/u.test(document.getElementById('help-list').textContent)`));
+    const mail = await ev(`document.getElementById('help-contact').getAttribute('href')`);
+    check('Contact us writes to the one published address', /^mailto:info\.habitly@gmail\.com(\?subject=[A-Za-z0-9%]+)?$/.test(mail) && /Contact us/.test(await text('#help-contact')), mail);
+    check('and nothing about the person is in the link', !/test%40example|Test|u-test/.test(mail));
+    await press('Escape', 27);
+    check('Escape closes it', !(await visible('#help-modal')));
+    check('and focus goes back to where it was opened from', (await ev(`document.activeElement.id`)) === 'open-help');
+    noExceptions();
+  });
+
+  scenario('help: guides are searched by title and by text, and help is reached from search', async () => {
+    await boot({ seed: seed(record()), hash: '#profile', mobile: false }); await profile(); await sleep(400);
+    await ev(`document.getElementById('open-help').click()`); await helpOpen(); await sleep(300);
+    check('the search field has the cursor and a name', (await ev(`document.activeElement.id`)) === 'help-search' && !!(await ev(`document.getElementById('help-search').getAttribute('aria-label')`)));
+    const all = (await guides()).length;
+    await typeHelp('streak');
+    check('a word in a title brings that guide first', (await guides())[0] === 'streaks' && (await guides()).length < all, (await guides()).join());
+    await typeHelp('seven days later');
+    check('words found only in the text find the guide, and a single answer is opened', (await guides()).join() === 'shields' && (await visible('#help-a-shields')), (await guides()).join());
+    check('how many matched is said for a screen reader', (await text('#help-count')) === '1 guide matches', await text('#help-count'));
+    await typeHelp('<b>zzzz</b>');
+    check('nothing found says so, and still offers the way to write to us', (await guides()).length === 0 && (await visible('#help-none')) && /No guides match/.test(await text('#help-none')) && (await visible('#help-contact')) && !(await ev(`!!document.querySelector('#help-modal b')`)));
+    await ev(`document.getElementById('help-clear').click()`); await sleep(250);
+    check('Clear brings every guide back', (await guides()).length === all && !(await visible('#help-none')));
+    await typeHelp('export');
+    await press('Escape', 27);
+    check('Escape first empties the search', (await visible('#help-modal')) && (await ev(`document.getElementById('help-search').value`)) === '' && (await guides()).length === all);
+    await press('Escape', 27);
+    check('and then closes Help', !(await visible('#help-modal')));
+    check('nothing typed into Help reaches analytics', !/streak|seven|zzzz/.test(await ev(`JSON.stringify(window.__mockEvents || [])`)));
+
+    // From settings search: the Help centre row is found, and a search that finds no setting offers the guides
+    await type('guides');
+    check('settings search finds the Help centre', (await shownRows()).join() === 'Help centre', (await shownRows()).join());
+    await type('shield');
+    check('a search that matches no setting offers to search the guides', (await visible('#settings-none')) && (await visible('#settings-help')));
+    await ev(`document.getElementById('settings-help').click()`); await helpOpen(); await sleep(300);
+    check('which opens Help already searched for it', (await ev(`document.getElementById('help-search').value`)) === 'shield' && (await guides()).includes('shields'), (await guides()).join());
+    await ev(`document.getElementById('help-close').click()`); await sleep(300);
+    await type('');
+
+    // From search (Ctrl K)
+    await ev(`document.getElementById('settings-search').blur()`);
+    await ev(`document.getElementById('palette-open').click()`);
+    await waitFor(`!document.getElementById('palette').classList.contains('hidden') && document.activeElement === document.getElementById('palette-input')`, 8000);
+    await send('Input.insertText', { text: 'help' }); await sleep(500);
+    const opts = () => ev(`JSON.stringify([...document.querySelectorAll('#palette-list [role=option]')].map(o => o.dataset.id))`).then(JSON.parse);
+    check('search offers the Help centre', (await opts()).includes('help'), (await opts()).join(' '));
+    await ev(`(() => { const b = document.getElementById('palette-input'); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await send('Input.insertText', { text: 'fill in a missed' }); await sleep(500);
+    check('and each guide by its title', (await opts())[0] === 'guide:fill-in', (await opts()).join(' '));
+    await ev(`document.querySelector('#palette-list [data-id="guide:fill-in"]').click()`);
+    check('choosing a guide opens Help', await helpOpen());
+    await sleep(300);
+    check('with that guide open and in view', (await visible('#help-a-fill-in')) && await ev(`(() => { const r = document.querySelector('#help-list [data-id="fill-in"]').getBoundingClientRect(), d = document.querySelector('#help-modal .dialog').getBoundingClientRect(); return r.top >= d.top - 1 && r.top < d.bottom; })()`));
+    await ev(`document.getElementById('help-close').click()`); await sleep(300);
+    noExceptions();
+  });
+
+  scenario('help: it fits a small phone, is easy to tap, works in the dark, and its code is fetched only when wanted', async () => {
+    await boot({ seed: seed(record(), undefined, { theme: 'dark' }), hash: '#profile', warm: false }); await profile(); await sleep(600);
+    const fetched = () => ev(`performance.getEntriesByType('resource').some(r => /\\/help\\.js/.test(r.name))`);
+    check('help.js is not fetched at start', !(await fetched()));
+    await ev(`document.getElementById('open-help').click()`);
+    check('opening Help fetches it and shows the guides', (await helpOpen()) && (await fetched()));
+    check('the service worker keeps it for offline use with the rest of the version', await ev(`fetch('/firebase-messaging-sw.js').then(r => r.text()).then(t => /ON_DEMAND = \\[[^\\]]*'\\/help\\.js\\?v=1'/.test(t))`));
+    const small = await ev(`JSON.stringify([...document.querySelectorAll('#help-modal button, #help-modal a, #help-modal input')].filter(e => e.getClientRects().length).map(e => [e.id || e.textContent.trim().slice(0, 20), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44))`);
+    check('phone: every guide, the search field, the contact link and Close are 44px targets', small === '[]', small);
+    await ev(`document.querySelector('#help-list [data-id="offline"] button').click()`); await sleep(250);
+    const ratio = sel => ev(`(() => {
+      const rgb = s => s.match(/[0-9.]+/g).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const e = document.querySelector(${JSON.stringify(sel)}), a = lum(rgb(getComputedStyle(e).color)), b = lum(rgb(getComputedStyle(document.querySelector('#help-modal .dialog')).backgroundColor));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); })()`);
+    for (const sel of ['#help-a-offline p', '#help-q-offline', '#help-contact']) check(`dark: ${sel} is readable (4.5:1)`, (await ratio(sel)) >= 4.5, await ratio(sel));
+    for (const [w, h] of [[320, 568], [390, 844]]) {
+      await size(w, h); await sleep(300);
+      check(`${w}px: Help fits the screen with an open guide`, (await fits()) && (await inside('#help-modal .dialog *', '#help-modal .dialog')) && await ev(`document.querySelector('#help-modal .dialog').getBoundingClientRect().bottom <= innerHeight + 1`));
+    }
+    await ev(`document.getElementById('help-close').click()`); await sleep(300);
+    await size(1280, 800); await sleep(200);
+    await ev(`document.getElementById('open-help').click()`); await helpOpen(); await sleep(300);
+    check('desktop: it is a centred dialog, no wider than the screen', (await fits()) && await ev(`(() => { const r = document.querySelector('#help-modal .dialog').getBoundingClientRect(); return r.width <= 720 && Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 4; })()`));
+    await ev(`document.getElementById('help-close').click()`); await sleep(300);
+    noExceptions();
+  });
+
+  scenario('help: when its code cannot be fetched it says so, and works on the next try', async () => {
+    await boot({ seed: seed(record()), hash: '#profile', warm: false }); await profile(); await sleep(500);
+    await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await ev(`document.getElementById('open-help').click()`);
+    check('offline before Help was ever opened: a plain message, no dead dialog', (await waitFor(`/Could not load help/.test(document.getElementById('toast-container').textContent)`, 8000)) && !(await visible('#help-modal')));
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await ev(`document.getElementById('open-help').click()`);
+    check('back online, it opens', await helpOpen());
+    await ev(`document.getElementById('help-close').click()`); await sleep(300);
+  });
 };

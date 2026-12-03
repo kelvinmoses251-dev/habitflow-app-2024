@@ -55,6 +55,11 @@ function loadHabitPage() {
     })
     .catch(err => { habitLoading = null; throw err; });
 }
+// The help centre (help.js): its guides and its dialog.
+let helpCentre = null, helpLoading = null;
+function loadHelp() {
+  return helpLoading ||= import('./help.js?v=1').then(m => { helpCentre = m; }).catch(err => { helpLoading = null; throw err; });
+}
 // Draw a screen once its code is here; if it cannot be fetched (offline, and never opened before), say so.
 let loadFailSaid = 0;
 function afterLoad(load, draw, what) {
@@ -434,7 +439,7 @@ function resetUserState() {
   notices = []; drawNoticeCount();
   userReviews = {}; reviewing = null; telling = null;
   statsLasting = { habits: null, today: '', year: null };
-  ['milestone-modal', 'level-modal', 'achievements-modal', 'comeback-modal', 'recap-modal', 'review-modal', 'story-modal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+  ['milestone-modal', 'level-modal', 'achievements-modal', 'comeback-modal', 'recap-modal', 'review-modal', 'story-modal', 'help-modal'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   homeFilter = { category: 'all', text: '' };
   { const box = document.getElementById('habit-search'); if (box) box.value = ''; }
   viewDay = null;
@@ -1212,7 +1217,7 @@ function initRouter() {
 
 // ── Escape closes the top-most dialog (keyboard users were trapped in modals) ──
 const ESC_CLOSERS = [   // ordered top of the stack first
-  ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
+  ['palette', 'palette-close'], ['help-modal', 'help-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
   ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
@@ -3002,6 +3007,8 @@ function runCommand(id, typed = '') {
     setTimeout(() => { renderHabits(); const box = document.querySelector(`#page-home .habit-check[data-id="${CSS.escape(arg)}"]`); if (box && !box.checked) box.click(); }, 80);
   }
   else if (kind === 'settings') { location.hash = '#profile'; setTimeout(() => showSettingsGroup(arg), 150); }   // a section of settings
+  else if (id === 'help') openHelpCentre({ from: 'search' });
+  else if (kind === 'guide') openHelpCentre({ guide: arg, from: 'search' });
   else if (id === 'new') quickAddHabit();
   else if (id === 'ideas') openLibrary();
   else if (id === 'review') { location.hash = '#stats'; afterLoad(loadStats, () => setTimeout(openReview, 120), 'the review'); }
@@ -3015,6 +3022,15 @@ function runCommand(id, typed = '') {
   else if (id === 'signout') document.getElementById('logout-btn').click();
   track('palette_command', { kind: kind || id });
 }
+// ── The help centre ───────────────────────────────────────
+// Opened from Profile (Help), from a settings search that found nothing, and from the palette. What is typed
+// into it stays in it: the only thing counted is that Help was opened, and from where.
+const HELP_COMMAND = { id: 'help', group: 'Actions', title: 'Help centre', sub: 'Guides and contact', keywords: 'guides support contact questions faq how to' };
+function openHelpCentre({ query = '', guide = '', from = 'profile' } = {}) {
+  afterLoad(loadHelp, () => { helpCentre.openHelp({ query, guide }); track('help_opened', { from }); }, 'help');
+}
+document.getElementById('open-help')?.addEventListener('click', () => openHelpCentre());
+document.getElementById('settings-help')?.addEventListener('click', () => openHelpCentre({ query: document.getElementById('settings-search').value.trim(), from: 'settings' }));
 async function openCommandPalette() {
   if (!currentUser || document.getElementById('app').classList.contains('hidden')) return;
   if (!paletteMods) {
@@ -3022,8 +3038,9 @@ async function openCommandPalette() {
     catch (_) { toast('Could not open search. Check your connection and try again.', 'error'); return; }
   }
   const [logic, ui] = paletteMods;
+  loadHelp().catch(() => {});                                         // so the guides can be found from here too
   ui.openPalette({
-    items: query => [...logic.rank(query, [...logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow }), ...settingsCommands()]), ...logic.searchContent(allHabits, query, key => (CATS[key] || CATS.health).label)],
+    items: query => [...logic.rank(query, [...logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow }), ...settingsCommands(), HELP_COMMAND, ...(helpCentre ? helpCentre.helpCommands() : [])]), ...logic.searchContent(allHabits, query, key => (CATS[key] || CATS.health).label)],
     run: runCommand,
   });
   track('palette_opened');

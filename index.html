@@ -879,7 +879,7 @@
           <p id="settings-count" class="sr-only" role="status" aria-live="polite"></p>
           <div id="settings-none" class="settings-none" hidden>
             <p>No settings match <q id="settings-none-query"></q>.</p>
-            <div class="settings-none-actions"><button type="button" id="settings-clear" class="btn-secondary">Clear search</button></div>
+            <div class="settings-none-actions"><button type="button" id="settings-clear" class="btn-secondary">Clear search</button><button type="button" id="settings-help" class="btn-ghost">Search the help guides</button></div>
           </div>
           <section class="settings-group" data-group="appearance" aria-labelledby="sg-appearance">
             <h3 id="sg-appearance">Appearance</h3>
@@ -979,6 +979,10 @@
 
           <section class="settings-group" data-group="help" aria-labelledby="sg-help">
             <h3 id="sg-help">Help</h3>
+            <div class="setting-row" data-keywords="guides support contact faq questions how to stuck">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-help"/></svg><span class="setting-text"><span class="setting-label">Help centre</span><span class="setting-desc">Short guides, and a way to write to us.</span></span></div>
+              <button id="open-help" class="btn-link" type="button">Open<span class="sr-only"> the help centre</span></button>
+            </div>
             <div class="setting-row" data-keywords="tutorial how to">
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="setting-text"><span class="setting-label">Guided tour</span><span class="setting-desc">A short walk through the app.</span></span></div>
               <button id="open-tutorial-btn" class="btn-link" type="button">Start<span class="sr-only"> the guided tour</span></button>
@@ -1362,6 +1366,23 @@
     <div id="shortcuts-list" class="sc-list"></div>
     <div class="dialog-actions">
       <button id="shortcuts-close" data-dismiss class="btn-secondary" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- The help centre: short guides, searched by title and text, and a contact link. Filled in by help.js, which is
+     fetched the first time Help is opened. -->
+<div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="dialog dialog-scroll help">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="help-title">Help</h2>
+    <input type="search" id="help-search" aria-label="Search the guides" placeholder="Search, for example streak or export" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+    <p id="help-count" class="sr-only" role="status" aria-live="polite"></p>
+    <div id="help-list" class="help-list"></div>
+    <p id="help-none" class="empty-note" hidden><span>No guides match.</span> <button type="button" class="btn-link" id="help-clear">Clear</button></p>
+    <p class="help-contact">Still stuck? <a id="help-contact" href="mailto:info.habitly@gmail.com">Contact us</a> and we will write back.</p>
+    <div class="dialog-actions">
+      <button id="help-close" data-dismiss class="btn-secondary" type="button">Close</button>
     </div>
   </div>
 </div>

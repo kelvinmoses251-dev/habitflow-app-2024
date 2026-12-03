@@ -63,6 +63,7 @@
   <link rel="modulepreload" href="notices.js?v=1" />
   <link rel="modulepreload" href="sounds.js?v=1" />
   <link rel="modulepreload" href="profile-summary.js?v=1" />
+  <link rel="modulepreload" href="settings.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -868,102 +869,142 @@
           <button id="open-achievements" class="ps-more" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span class="ps-more-label">Achievements</span><span class="ps-more-val"><span id="s-achievements">0 of 18</span><span class="sr-only"> earned. Open your achievements</span></span><svg class="icon ps-more-go" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
         </section>
 
-        <div class="card">
-          <h2 class="card-title">Settings</h2>
-          <div class="settings-list">
+        <!-- Settings: nine sections, always in this order, each a .settings-group with an h3 and rows. A section with
+             no rows on show hides itself, and the box above filters rows by label and description (settings.js). -->
+        <section id="settings" class="settings" aria-labelledby="settings-title">
+          <div class="settings-head">
+            <h2 class="settings-title" id="settings-title">Settings</h2>
+            <label class="settings-find"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="settings-search" aria-label="Search settings" placeholder="Search settings" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" /></label>
+          </div>
+          <p id="settings-count" class="sr-only" role="status" aria-live="polite"></p>
+          <div id="settings-none" class="settings-none" hidden>
+            <p>No settings match <q id="settings-none-query"></q>.</p>
+            <div class="settings-none-actions"><button type="button" id="settings-clear" class="btn-secondary">Clear search</button></div>
+          </div>
+          <section class="settings-group" data-group="appearance" aria-labelledby="sg-appearance">
+            <h3 id="sg-appearance">Appearance</h3>
             <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="setting-label">Daily reminders</span></div>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="setting-text"><span class="setting-label">Dark mode</span><span class="setting-desc">Follows your device until you choose here.</span></span></div>
+              <label class="toggle"><input type="checkbox" id="dark-mode-toggle" aria-label="Dark mode"><span class="toggle-track"></span></label>
+            </div>
+          </section>
+
+          <section class="settings-group" data-group="reminders" aria-labelledby="sg-reminders">
+            <h3 id="sg-reminders">Reminders</h3>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="setting-text"><span class="setting-label">Daily reminders</span><span class="setting-desc">A notification when habits are still open.</span></span></div>
               <label class="toggle"><input type="checkbox" id="notif-toggle" aria-label="Daily reminders"><span class="toggle-track"></span></label>
             </div>
+          </section>
 
-            <div class="setting-row" id="install-app-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-download"/></svg><span class="setting-label">Install app</span></div>
-              <button id="install-app-btn" class="btn-link" type="button" data-install>How to install</button>
+          <section class="settings-group" data-group="habits" aria-labelledby="sg-habits">
+            <h3 id="sg-habits">Habits</h3>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="setting-text"><span class="setting-label">Ask before completing</span><span class="setting-desc">Confirm each tick instead of completing in one tap.</span></span></div>
+              <label class="toggle"><input type="checkbox" id="confirm-toggle" aria-label="Ask before completing a habit"><span class="toggle-track"></span></label>
             </div>
-
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-mood-4"/></svg><span class="setting-text"><span class="setting-label">Ask how it felt</span><span class="setting-desc">A quick question after you complete a habit.</span></span></div>
+              <label class="toggle"><input type="checkbox" id="mood-toggle" aria-label="Ask how it felt after completing a habit" checked><span class="toggle-track"></span></label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-text"><span class="setting-label">Evening recap</span><span class="setting-desc">Offer a summary of the day in the evening.</span></span></div>
+              <label class="toggle"><input type="checkbox" id="recap-toggle" aria-label="Offer a recap of the day in the evening" checked><span class="toggle-track"></span></label>
+            </div>
             <div class="setting-row" style="display: none;">
               <div class="setting-left"><span class="setting-label">Smart sort (done at bottom)</span></div>
               <label class="toggle"><input type="checkbox" id="smart-sort-toggle" checked><span class="toggle-track"></span></label>
             </div>
-
             <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="setting-label">Dark mode</span></div>
-              <label class="toggle"><input type="checkbox" id="dark-mode-toggle" aria-label="Dark mode"><span class="toggle-track"></span></label>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-archive"/></svg><span class="setting-text"><span class="setting-label">Archive</span><span class="setting-desc">Habits you have put away or finished.</span></span></div>
+              <button id="open-archive-btn" class="btn-link" type="button">View<span class="sr-only"> the archive</span></button>
             </div>
-
             <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-volume"/></svg><span class="setting-label">Sound effects</span></div>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-trash"/></svg><span class="setting-text"><span class="setting-label">Recently deleted</span><span class="setting-desc">Bring a habit back within an hour of removing it.</span></span></div>
+              <button id="open-recovery-btn" class="btn-link" type="button">View<span class="sr-only"> recently deleted habits</span></button>
+            </div>
+          </section>
+
+          <section class="settings-group" data-group="sound" aria-labelledby="sg-sound">
+            <h3 id="sg-sound">Sound and vibration</h3>
+            <div class="setting-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-volume"/></svg><span class="setting-text"><span class="setting-label">Sound effects</span><span class="setting-desc">A short sound when you complete a habit.</span></span></div>
               <label class="toggle"><input type="checkbox" id="sound-toggle" aria-label="Sound effects"><span class="toggle-track"></span></label>
             </div>
-
-            <div class="setting-row setting-row-wrap" id="sound-theme-row" hidden>
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-music"/></svg><span class="setting-label" id="sound-theme-label">Sound theme</span></div>
+            <div class="setting-row setting-row-wrap" id="sound-theme-row" data-keywords="soft wood glass" hidden>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-music"/></svg><span class="setting-text"><span class="setting-label" id="sound-theme-label">Sound theme</span></span></div>
               <div class="theme-chips" role="radiogroup" aria-labelledby="sound-theme-label">
                 <label class="day-chip"><input type="radio" name="sound-theme" value="soft" checked><span>Soft</span></label>
                 <label class="day-chip"><input type="radio" name="sound-theme" value="wood"><span>Wood</span></label>
                 <label class="day-chip"><input type="radio" name="sound-theme" value="glass"><span>Glass</span></label>
               </div>
             </div>
-
             <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-phone"/></svg><span class="setting-label">Vibration</span></div>
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-phone"/></svg><span class="setting-text"><span class="setting-label">Vibration</span><span class="setting-desc">A short buzz when you complete a habit, on phones that support it.</span></span></div>
               <label class="toggle"><input type="checkbox" id="haptics-toggle" aria-label="Vibration" checked><span class="toggle-track"></span></label>
             </div>
+          </section>
 
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-mood-4"/></svg><span class="setting-label">Ask how it felt</span></div>
-              <label class="toggle"><input type="checkbox" id="mood-toggle" aria-label="Ask how it felt after completing a habit" checked><span class="toggle-track"></span></label>
+          <section class="settings-group" data-group="region" aria-labelledby="sg-region">
+            <h3 id="sg-region">Region</h3>
+          </section>
+
+          <section class="settings-group" data-group="accessibility" aria-labelledby="sg-accessibility">
+            <h3 id="sg-accessibility">Accessibility</h3>
+          </section>
+
+          <section class="settings-group" data-group="data" aria-labelledby="sg-data">
+            <h3 id="sg-data">Your data</h3>
+            <div class="setting-row" data-keywords="download pdf csv backup">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-download"/></svg><span class="setting-text"><span class="setting-label">Export data</span><span class="setting-desc">A PDF report or a spreadsheet, made on this device.</span></span></div>
+              <button id="export-data-btn" class="btn-link" type="button">Export</button>
             </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-label">Evening recap</span></div>
-              <label class="toggle"><input type="checkbox" id="recap-toggle" aria-label="Offer a recap of the day in the evening" checked><span class="toggle-track"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="setting-label">Ask before completing</span></div>
-              <label class="toggle"><input type="checkbox" id="confirm-toggle" aria-label="Ask before completing a habit"><span class="toggle-track"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="setting-label">Share anonymous usage data</span></div>
+            <div class="setting-row" data-keywords="analytics privacy tracking">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-activity"/></svg><span class="setting-text"><span class="setting-label">Share anonymous usage data</span><span class="setting-desc">Counts of which features get used. Never what you type.</span></span></div>
               <label class="toggle"><input type="checkbox" id="analytics-toggle" aria-label="Share anonymous usage data" checked><span class="toggle-track"></span></label>
             </div>
+          </section>
 
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="setting-label">Guided tour</span></div>
-              <button id="open-tutorial-btn" class="btn-link" type="button">Start</button>
+          <section class="settings-group" data-group="account" aria-labelledby="sg-account">
+            <h3 id="sg-account">Account</h3>
+            <div class="setting-row" data-keywords="log out logout">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="setting-text"><span class="setting-label">Sign out</span><span class="setting-desc">Leave your account on this device.</span></span></div>
+              <button id="logout-btn" class="btn-link" type="button">Sign out</button>
             </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-archive"/></svg><span class="setting-label">Archive</span></div>
-              <button id="open-archive-btn" class="btn-link" type="button">View</button>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-trash"/></svg><span class="setting-label">Recently deleted</span></div>
-              <button id="open-recovery-btn" class="btn-link" type="button">View</button>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-label">Export data</span></div>
-              <button id="export-data-btn" class="btn-link" type="button">Download PDF</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title">Account</h2>
-          <div class="settings-list">
-            <div class="setting-row">
-              <div class="setting-left"><svg class="icon setting-icon danger" aria-hidden="true"><use href="#i-alert"/></svg><span class="setting-label danger">Delete account</span></div>
+            <div class="setting-row" data-keywords="erase close remove">
+              <div class="setting-left"><svg class="icon setting-icon danger" aria-hidden="true"><use href="#i-alert"/></svg><span class="setting-text"><span class="setting-label danger">Delete account</span><span class="setting-desc">Removes your habits, notes and sign-in for good.</span></span></div>
               <button id="delete-account-btn" class="btn-link danger" type="button" title="Delete account">Delete</button>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <button id="logout-btn" class="btn-secondary btn-full" type="button">Sign out</button>
-        <p class="profile-legal"><button type="button" id="shortcuts-open" class="shortcuts-open">Keyboard shortcuts</button><a href="/whats-new.html">What's new</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a></p>
+          <section class="settings-group" data-group="help" aria-labelledby="sg-help">
+            <h3 id="sg-help">Help</h3>
+            <div class="setting-row" data-keywords="tutorial how to">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="setting-text"><span class="setting-label">Guided tour</span><span class="setting-desc">A short walk through the app.</span></span></div>
+              <button id="open-tutorial-btn" class="btn-link" type="button">Start<span class="sr-only"> the guided tour</span></button>
+            </div>
+            <div class="setting-row" id="install-app-row" data-keywords="download home screen">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-plus-square"/></svg><span class="setting-text"><span class="setting-label">Install app</span><span class="setting-desc">Put Habitly on your home screen.</span></span></div>
+              <button id="install-app-btn" class="btn-link" type="button" data-install>How to install</button>
+            </div>
+            <div class="setting-row" id="shortcuts-row" data-keywords="keys hotkeys">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-list"/></svg><span class="setting-text"><span class="setting-label">Keyboard shortcuts</span><span class="setting-desc">Every key the app answers to.</span></span></div>
+              <button type="button" id="shortcuts-open" class="btn-link">View<span class="sr-only"> keyboard shortcuts</span></button>
+            </div>
+            <div class="setting-row" data-keywords="changes updates news version whats">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-star"/></svg><span class="setting-text"><span class="setting-label">What’s new</span><span class="setting-desc">What has changed lately.</span></span></div>
+              <a class="btn-link" href="/whats-new.html">Read<span class="sr-only"> what is new</span></a>
+            </div>
+            <div class="setting-row" data-keywords="legal data">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="setting-text"><span class="setting-label">Privacy policy</span><span class="setting-desc">What is stored, and the choices you have.</span></span></div>
+              <a class="btn-link" href="/privacy.html">Read<span class="sr-only"> the privacy policy</span></a>
+            </div>
+            <div class="setting-row" data-keywords="legal conditions">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-text"><span class="setting-label">Terms of use</span><span class="setting-desc">The rules for using Habitly.</span></span></div>
+              <a class="btn-link" href="/terms.html">Read<span class="sr-only"> the terms of use</span></a>
+            </div>
+          </section>
+        </section>
         <p class="app-ver">Habitly v1.1</p>
       </div>
     </section>

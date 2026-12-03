@@ -24,6 +24,7 @@ import * as moments from "./moments.js?v=1";
 import { SHORTCUTS, createKeys } from "./shortcuts.js?v=1";
 import { createSync, syncState } from "./sync.js?v=1";
 import { addNotice, unreadCount, markAllRead, loadNotices, saveNotices, noticeWhen } from "./notices.js?v=1";
+import { initSettings, applySettingsSearch, settingsCommands, showSettingsGroup } from "./settings.js?v=1";
 import { profileSummary, memberSince, initials as initialsOf } from "./profile-summary.js?v=1";
 import { isEmail, rememberLinkEmail, takeLinkEmail, linkProblem, habitsForGoals, installPlatform, dropStaleLinkEmail, forgetLinkEmail } from "./onboarding.js?v=1";
 
@@ -3000,6 +3001,7 @@ function runCommand(id, typed = '') {
     location.hash = '#home';
     setTimeout(() => { renderHabits(); const box = document.querySelector(`#page-home .habit-check[data-id="${CSS.escape(arg)}"]`); if (box && !box.checked) box.click(); }, 80);
   }
+  else if (kind === 'settings') { location.hash = '#profile'; setTimeout(() => showSettingsGroup(arg), 150); }   // a section of settings
   else if (id === 'new') quickAddHabit();
   else if (id === 'ideas') openLibrary();
   else if (id === 'review') { location.hash = '#stats'; afterLoad(loadStats, () => setTimeout(openReview, 120), 'the review'); }
@@ -3021,7 +3023,7 @@ async function openCommandPalette() {
   }
   const [logic, ui] = paletteMods;
   ui.openPalette({
-    items: query => [...logic.rank(query, logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow })), ...logic.searchContent(allHabits, query, key => (CATS[key] || CATS.health).label)],
+    items: query => [...logic.rank(query, [...logic.buildCommands({ habits: allHabits, canComplete: canCompleteNow }), ...settingsCommands()]), ...logic.searchContent(allHabits, query, key => (CATS[key] || CATS.health).label)],
     run: runCommand,
   });
   track('palette_opened');
@@ -4014,6 +4016,7 @@ function renderProfile() {
   document.getElementById('profile-since').hidden = !since;
   updateXPUI();
   updateStreakShieldUI();
+  applySettingsSearch();                 // rows come and go: sections with nothing on show stay out of sight
 }
 // The summary tiles. The numbers are profile-summary.js's; they are worked out again only when what they are made
 // from has changed, and only while Profile is the page on show. A habit's name is set as text.
@@ -4037,6 +4040,7 @@ function drawProfileSummary() {
 }
 
 // Settings events
+initSettings();                          // sections and their search box (settings.js)
 document.getElementById('notif-toggle').addEventListener('change', async e => {
   setRemindersWanted(e.target.checked);
   if (e.target.checked) await requestNotificationPermission();

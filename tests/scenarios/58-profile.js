@@ -91,4 +91,108 @@ module.exports = (scenario, c) => {
     check('the streak tier is shown beside it', /Starter streak tier/.test(await text('#profile-badge-name')), await text('#profile-badge-name'));
     noExceptions();
   });
+
+  // ── 82: settings in sections, with search ────────────────
+  const ORDER = ['appearance', 'reminders', 'habits', 'sound', 'region', 'accessibility', 'data', 'account', 'help'];
+  const shownGroups = () => ev(`JSON.stringify([...document.querySelectorAll('#settings .settings-group')].filter(g => g.getClientRects().length).map(g => g.dataset.group))`).then(JSON.parse);
+  const shownRows = () => ev(`JSON.stringify([...document.querySelectorAll('#settings .setting-row')].filter(r => r.getClientRects().length).map(r => r.querySelector('.setting-label').textContent.trim()))`).then(JSON.parse);
+  const type = async q => { await ev(`(() => { const b = document.getElementById('settings-search'); b.focus(); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); })()`); if (q) await send('Input.insertText', { text: q }); await sleep(250); };
+  const press = async (k, vk) => { const base = { key: k, code: k, windowsVirtualKeyCode: vk }; await send('Input.dispatchKeyEvent', { type: 'keyDown', ...base }); await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base }); await sleep(250); };
+
+  scenario('settings: nine sections in order, the empty ones out of sight, every control still working', async () => {
+    await boot({ seed: seed(record()), hash: '#profile' }); await profile(); await sleep(400);
+    const all = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#settings .settings-group')].map(g => [g.dataset.group, g.firstElementChild.tagName, g.querySelectorAll('.setting-row').length]))`));
+    check('nine sections, in the agreed order, each starting with an h3', all.map(g => g[0]).join() === ORDER.join() && all.every(g => g[1] === 'H3'), JSON.stringify(all));
+    check('a section with no rows yet is hidden; the rest are shown', (await shownGroups()).join() === all.filter(g => g[2] > 0).map(g => g[0]).join() && (await shownGroups()).length >= 7, (await shownGroups()).join());
+    check('headings go h1, h2, h3 without a gap', await ev(`(() => { const hs = [...document.querySelectorAll('#page-profile h1, #page-profile h2, #page-profile h3, #page-profile h4')].filter(h => h.getClientRects().length).map(h => Number(h.tagName[1])); return hs[0] === 1 && hs.every((n, i) => !i || n - hs[i - 1] <= 1); })()`));
+    check('every section is labelled by its heading', await ev(`[...document.querySelectorAll('#settings .settings-group')].every(g => { const id = g.getAttribute('aria-labelledby'); return !!id && document.getElementById(id) === g.querySelector('h3'); })`));
+    check('every row on show has a label, and the switches are named', await ev(`[...document.querySelectorAll('#settings .setting-row')].filter(r => r.getClientRects().length).every(r => r.querySelector('.setting-label').textContent.trim().length > 2 && [...r.querySelectorAll('input[type=checkbox]')].every(i => !!i.getAttribute('aria-label')))`));
+
+    // The controls do what they did
+    await ev(`document.getElementById('dark-mode-toggle').click()`); await sleep(300);
+    check('Dark mode still switches the theme', (await ev(`document.body.getAttribute('data-theme')`)) === 'dark');
+    await ev(`document.getElementById('dark-mode-toggle').click()`); await sleep(200);
+    check('the sound theme row is hidden until sound is on', !(await visible('#sound-theme-row')));
+    await ev(`document.getElementById('sound-toggle').click()`); await sleep(300);
+    check('and appears when it is', await visible('#sound-theme-row'));
+    await ev(`document.getElementById('sound-toggle').click()`); await sleep(200);
+    await ev(`document.getElementById('open-archive-btn').click()`); await sleep(400);
+    check('Archive opens', await visible('#archive-modal'));
+    await ev(`document.getElementById('archive-close').click()`); await sleep(300);
+    await ev(`document.getElementById('export-data-btn').click()`); await sleep(400);
+    check('Export opens', await visible('#confirm-export-modal'));
+    await ev(`document.getElementById('confirm-export-cancel').click()`); await sleep(300);
+    await ev(`document.getElementById('shortcuts-open').click()`); await sleep(300);
+    check('Keyboard shortcuts opens', await visible('#shortcuts-modal'));
+    await ev(`document.getElementById('shortcuts-close').click()`); await sleep(300);
+    check('the smart-sort switch that was never shown is still not shown', !(await visible('#smart-sort-toggle')));
+    await ev(`document.getElementById('logout-btn').click()`);
+    check('Sign out signs out', await waitFor(`!document.getElementById('auth-screen').classList.contains('hidden')`));
+    noExceptions();
+  });
+
+  scenario('settings: search filters rows as you type, hides empty sections, and clears', async () => {
+    await boot({ seed: seed(record()), hash: '#profile', mobile: false }); await profile(); await sleep(400);
+    const before = { groups: await shownGroups(), rows: await shownRows() };
+    check('the search box is above the sections and has a name', await ev(`(() => { const b = document.getElementById('settings-search'), g = document.querySelector('#settings .settings-group'); return !!b.getAttribute('aria-label') && b.getBoundingClientRect().bottom <= g.getBoundingClientRect().top; })()`));
+
+    await type('recently del');
+    check('typing filters by label', (await shownRows()).join() === 'Recently deleted' && (await shownGroups()).join() === 'habits', `${await shownRows()} / ${await shownGroups()}`);
+    check('and says how many match, for a screen reader', /^1 setting matches$/.test(await text('#settings-count')), await text('#settings-count'));
+    await type('summary of the day');
+    check('by description', (await shownRows()).join() === 'Evening recap', (await shownRows()).join());
+    await type('SOUND');
+    check('a section name brings up its rows, whatever the case; a row the app has hidden stays hidden', (await shownGroups()).join() === 'sound' && (await shownRows()).includes('Vibration') && !(await shownRows()).includes('Sound theme'), (await shownRows()).join());
+    await type('dark');
+    check('one row can be used while filtered', (await shownRows()).join() === 'Dark mode');
+    await ev(`document.getElementById('dark-mode-toggle').click()`); await sleep(250);
+    check('and it works', (await ev(`document.body.getAttribute('data-theme')`)) === 'dark');
+    await ev(`document.getElementById('dark-mode-toggle').click()`); await sleep(250);
+
+    await type('<img src=x onerror=window.__pwned=1>');
+    check('nothing found: it says so, with what was typed as text', (await visible('#settings-none')) && /No settings match/.test(await text('#settings-none')) && (await text('#settings-none-query')) === '<img src=x onerror=window.__pwned=1>' && !(await ev(`!!document.querySelector('#settings-none img') || !!window.__pwned`)), await text('#settings-none'));
+    check('and every section is hidden', (await shownGroups()).length === 0);
+    await ev(`document.getElementById('settings-clear').click()`); await sleep(250);
+    check('Clear search brings everything back and returns to the box', (await shownRows()).join() === before.rows.join() && (await shownGroups()).join() === before.groups.join() && !(await visible('#settings-none')) && (await ev(`document.activeElement.id`)) === 'settings-search');
+
+    await type('archive');
+    check('filtered again', (await shownRows()).join() === 'Archive', (await shownRows()).join());
+    await press('Escape', 27);
+    check('Escape clears it', (await ev(`document.getElementById('settings-search').value`)) === '' && (await shownRows()).join() === before.rows.join());
+    check('and the page is still Profile, with nothing else closed or opened', (await ev(`location.hash`)) === '#profile' && !(await ev(`!!document.querySelector('.modal:not(.hidden)')`)));
+
+    // A row another part of the app adds later is searched too, with no extra wiring
+    await ev(`(() => { const g = document.querySelector('#settings [data-group="region"]'); const r = document.createElement('div'); r.className = 'setting-row'; r.innerHTML = '<div class="setting-left"><span class="setting-text"><span class="setting-label">First day of the week</span><span class="setting-desc">Monday, Sunday or Saturday</span></span></div>'; g.appendChild(r); })()`);
+    await ev(`location.hash = '#home'`); await sleep(300); await ev(`location.hash = '#profile'`); await sleep(400);
+    check('a section that gains a row shows itself, in its place', (await shownGroups()).includes('region') && (await shownGroups()).indexOf('region') === (await shownGroups()).indexOf('sound') + 1, (await shownGroups()).join());
+    await type('saturday');
+    check('and the new row is found by search', (await shownRows()).join() === 'First day of the week');
+    await type('');
+    await ev(`document.getElementById('settings-search').blur()`);
+    noExceptions();
+  });
+
+  scenario('settings: the sections fit every width, are easy to tap, and can be reached from search', async () => {
+    await boot({ seed: seed(record()), hash: '#profile' }); await profile(); await sleep(400);
+    const small = await ev(`JSON.stringify([...document.querySelectorAll('#settings button, #settings a, #settings input[type=search]')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 20), Math.round(r.height)]; }).filter(x => x[1] < 44))`);
+    check('phone: every button, link and field in settings is at least 44px tall', small === '[]', small);
+    check('phone: a switch is a 44px target', await ev(`(() => { const e = document.getElementById('haptics-toggle'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + 21); return !!t && (t === e || t.closest('.toggle') === e.closest('.toggle')); })()`));
+    for (const [w, h] of [[320, 640], [390, 844], [768, 900], [1280, 800]]) {
+      await size(w, h); await sleep(300);
+      check(`${w}px: no sideways scroll, and every row stays inside its section`, (await fits()) && (await inside('#settings .setting-row, #settings .setting-row *', '#settings')));
+    }
+    await type('zzzz'); await size(320, 640); await sleep(250);
+    check('320px: the nothing-found message fits too', (await fits()) && (await inside('#settings-none *', '#settings')));
+    await type('');
+
+    await boot({ seed: seed(record()), mobile: false }); await waitFor(`!!document.querySelector('#page-home .habit-item')`);
+    await ev(`document.getElementById('palette-open').click()`);
+    await waitFor(`!document.getElementById('palette').classList.contains('hidden') && document.activeElement === document.getElementById('palette-input')`, 8000);
+    await send('Input.insertText', { text: 'vibration' }); await sleep(500);
+    check('search (Ctrl K) offers the section a setting is in', /Sound and vibration/.test(await text('#palette-list')), await text('#palette-list'));
+    check('but not a section that is empty', !(await ev(`[...document.querySelectorAll('#palette-list [role=option]')].some(o => /^settings:(region|accessibility)$/.test(o.dataset.id))`)));
+    await ev(`[...document.querySelectorAll('#palette-list [role=option]')].find(o => o.dataset.id === 'settings:sound').click()`); await sleep(700);
+    check('choosing it opens Profile at that section', (await ev(`location.hash`)) === '#profile' && await ev(`(() => { const g = document.querySelector('#settings [data-group="sound"]'), r = g.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight && document.activeElement === g.querySelector('h3'); })()`));
+    noExceptions();
+  });
 };

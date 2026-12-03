@@ -1210,7 +1210,7 @@ function initRouter() {
 const ESC_CLOSERS = [   // ordered top of the stack first
   ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
-  ['account-modal', 'account-cancel'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
+  ['account-modal', 'account-cancel'], ['import-modal', 'import-cancel'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
   ['habit-sheet', 'habit-cancel'], ['timer-modal', 'timer-close'], ['all-done-overlay', 'all-done-close'],
   ['focus-view', 'focus-exit'],
@@ -4252,6 +4252,27 @@ function drawAccountRows() {
 }
 for (const [id, mode] of [['account-name-btn', 'name'], ['account-email-btn', 'email'], ['account-password-btn', 'password'], ['delete-account-btn', 'delete']])
   document.getElementById(id)?.addEventListener('click', () => openAccount(mode));
+
+// ── Import habits, and everything in one file (data-import.js with data-io.js, fetched when first asked for) ──
+let dataMod = null;
+async function withData(run) {
+  if (!currentUser) return;
+  try { dataMod ||= await import('./data-import.js?v=1'); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  const uid = currentUser.uid;
+  run(dataMod, {
+    user: currentUser, habits: () => allHabits, today: todayStr(), toast, track, download: downloadText,
+    cats: Object.keys(CATS).map(key => ({ key, label: CATS[key].label })),
+    add: habit => backgroundWrite(addDoc(collection(db, 'habits'), habit), 'import your habits'),
+    // Asked from the server, so habits in "Recently deleted" are included
+    stored: async () => {
+      const [profile, mine] = await Promise.all([getDoc(doc(db, 'users', uid)), getDocs(query(collection(db, 'habits'), where('userId', '==', uid)))]);
+      return { profile: profile.exists() ? profile.data() : {}, habits: mine.docs.map(d => ({ id: d.id, ...d.data() })) };
+    },
+  });
+}
+document.getElementById('import-btn')?.addEventListener('click', () => withData((m, ctx) => m.chooseFile(ctx)));
+document.getElementById('export-all-btn')?.addEventListener('click', () => withData((m, ctx) => m.downloadEverything(ctx)));
 
 // ── Push Notifications ────────────────────────────────────
 const VAPID_KEY = "BE5rwPAdz5SJaPh4ML2Mqb8L-Ecdqj6lBjxpmMEt8T8VCkhvx3IjJuJ2GV5pa_80-YxE2rXXZ4SJbKGLAP-es1k";

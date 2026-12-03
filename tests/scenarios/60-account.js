@@ -143,4 +143,123 @@ module.exports = (scenario, c) => {
     check('Cancel deletes nothing', (await state()).user && !(await visible('#account-modal')));
     noExceptions();
   });
+
+  // ── 86: import and full export ──────────────────────────
+  const day = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(Date.now() - n * 864e5);
+  // Catch what would be downloaded: the file name from the link, and the bytes from the blob behind it.
+  const spy = `window.__files = []; window.__blobs = [];
+    const _make = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { if (b instanceof Blob) window.__blobs.push(b); return _make(b); };
+    const _click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__files.push(this.download); return; } return _click.call(this); };`;
+  const lastBlob = () => ev(`(async () => { const b = window.__blobs[window.__blobs.length - 1]; return b ? await b.text() : ''; })()`);
+  // Hand the app a file as if it had been chosen. `content` is text, or { bytes: n } for a file of that many bytes.
+  const choose = async (content, name = 'habits.csv') => {
+    await click('import-btn'); await sleep(500);
+    await ev(`(() => { const input = document.getElementById('import-file'), dt = new DataTransfer();
+      const c = ${JSON.stringify(content)};
+      dt.items.add(new File([typeof c === 'string' ? c : new Uint8Array(c.bytes).fill('fill' in c ? c.fill : 97)], ${JSON.stringify(name)}, { type: 'text/csv' }));
+      input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await waitFor(`!document.getElementById('import-modal').classList.contains('hidden')`, 6000); await sleep(350);
+  };
+  const names = () => ev(`Object.values(__mockDB.habits || {}).map(h => h.name).sort().join(' | ')`);
+  const adds = () => ev(`(window.__mockWrites || []).filter(w => w.op === 'add').length`);
+
+  scenario('data: habits come in from a simple CSV, but only after a preview is confirmed', async () => {
+    await boot({ seed: seed(PASSWORD) }); await toProfile();
+    check('Profile offers to import habits', (await visible('#import-btn')) && /import/i.test(await text('.settings-group[data-group="data"]')));
+    const csv = 'name,category,frequency\nread,reading,daily\nRun,fitness,weekly\n<img src=x onerror="window.__pwned=1">,mind,daily\n=SUM(A1),health,monthly\nSwim,knitting,daily\n,health,daily\n';
+    await choose(csv);
+    check('a preview opens, named, with a handle and a way out', (await text('#import-title')) === 'Import habits' && (await ev(`!!document.querySelector('#import-modal .dialog > .sheet-handle') && !!document.querySelector('#import-modal [data-dismiss]')`)) === true);
+    check('it counts what would be added and says nothing is added yet', /3 habits to add/.test(await text('#import-summary')) && /until you say so/i.test(await text('#import-summary')), await text('#import-summary'));
+    const lists = await text('#import-lists');
+    check('it lists them, the one skipped as a duplicate, and each row with a problem by its line', /To add \(3\)/.test(lists) && /Skipped \(1\)/.test(lists) && /already have/.test(lists) && /Rows that cannot be used \(2\)/.test(lists) && /Line 6/.test(lists) && /knitting/.test(lists) && /Line 7/.test(lists), lists);
+    check('names from the file are shown as text, never as a page', (await ev(`!document.querySelector('#import-modal img') && !window.__pwned`)) === true && /<img src=x/.test(lists));
+    check('nothing has been stored yet', (await adds()) === 0 && (await names()) === 'Read', await names());
+    await click('import-cancel'); await sleep(300);
+    check('Cancel closes it and still nothing is stored', !(await visible('#import-modal')) && (await adds()) === 0);
+    await choose(csv);
+    check('the button says how many', (await text('#import-confirm')) === 'Add 3 habits', await text('#import-confirm'));
+    await click('import-confirm'); await sleep(900);
+    check('confirming adds exactly those', (await adds()) === 3 && (await names()) === '<img src=x onerror="window.__pwned=1"> | =SUM(A1) | Read | Run', await names());
+    check('each is an ordinary habit of this account', (await ev(`Object.values(__mockDB.habits).every(h => h.userId === 'u-test' && Array.isArray(h.completedDates) && typeof h.createdAt === 'string') && Object.values(__mockDB.habits).find(h => h.name === 'Run').frequency === 'weekly' && Object.values(__mockDB.habits).find(h => h.name === 'Run').category === 'fitness'`)) === true);
+    check('it says so and the dialog is gone', !(await visible('#import-modal')) && /3 habits added/.test(await ev(`document.getElementById('toast-container').textContent`)));
+    await ev(`location.hash = '#home'`); await sleep(600);
+    check('on Home the hostile name is plain text', (await ev(`!document.querySelector('#page-home img[src="x"]') && !window.__pwned && /<img src=x/.test(document.getElementById('page-home').textContent)`)) === true);
+    check('analytics heard a count, never a name', (await ev(`(window.__mockEvents || []).some(e => e.name === 'import' && e.params.habits === 3) && !/Run|SUM|img/.test(JSON.stringify((window.__mockEvents || []).filter(e => e.name === 'import')))`)) === true);
+    await toProfile(); await choose(csv);
+    check('the same file again adds nothing: every name is already here', /nothing to add/i.test(await text('#import-summary')) && !(await visible('#import-confirm')), await text('#import-summary'));
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(300);
+    check('Escape closes the preview', !(await visible('#import-modal')));
+    noExceptions();
+  });
+
+  scenario('data: the spreadsheet the app exports can be imported again, check-ins and all', async () => {
+    const mine = {
+      a: H('Read, "slowly"', { category: 'reading', completedDates: [day(2), day(1), day(0)], moods: { [day(1)]: 4 } }),
+      b: H('Water', { order: 2, completedDates: [day(2)], target: { amount: 8, unit: 'glasses', step: 1 }, progress: { [day(2)]: 8 }, backfilled: { [day(2)]: true } }),
+      c: H('Gym', { order: 3, category: 'fitness', frequency: 'weekly', schedule: { type: 'times', times: 3 }, completedDates: [day(3)] }),
+    };
+    await boot({ seed: seed(PASSWORD, { habits: mine }), initScript: spy }); await toProfile();
+    await click('export-data-btn'); await sleep(400); await click('export-csv'); await sleep(700);
+    const csv = await lastBlob();
+    check('the app made its spreadsheet', csv.split('\r\n').length === 7, String(csv.split('\r\n').length));
+    await boot({ seed: seed(PASSWORD, { habits: {} }), initScript: spy }); await toProfile();
+    await choose(csv, 'habitly-check-ins.csv');
+    check('on an empty account the preview counts its habits and check-ins', /3 habits to add, with 5 check-ins/.test(await text('#import-summary')) && !/cannot be used/.test(await text('#import-lists')), await text('#import-summary') + ' ' + await text('#import-lists'));
+    await click('import-confirm'); await sleep(900);
+    const got = JSON.parse(await ev(`JSON.stringify(Object.values(__mockDB.habits).sort((a, b) => a.name.localeCompare(b.name)))`));
+    check('three habits came back', got.map(h => h.name).join(' | ') === 'Gym | Read, "slowly" | Water', got.map(h => h.name).join(' | '));
+    check('with their days, moods, counts and schedule', JSON.stringify(got[1].completedDates) === JSON.stringify([day(2), day(1), day(0)]) && got[1].moods[day(1)] === 4 && got[1].category === 'reading'
+      && got[2].target.amount === 8 && got[2].target.unit === 'glasses' && got[2].progress[day(2)] === 8 && got[2].backfilled[day(2)] === true
+      && got[0].frequency === 'weekly' && got[0].schedule.times === 3 && got[0].category === 'fitness', JSON.stringify(got));
+    await click('export-data-btn'); await sleep(400); await click('export-csv'); await sleep(700);
+    check('and exporting again gives the very same file', (await lastBlob()) === csv);
+    noExceptions();
+  });
+
+  scenario('data: a file that is too big, not a CSV or over the limit is refused in words', async () => {
+    await boot({ seed: seed(PASSWORD) }); await toProfile();
+    await choose({ bytes: 1024 * 1024 + 1 });
+    check('more than 1 MB is refused', /larger than 1 MB/.test(await text('#import-summary')) && /nothing was added/i.test(await text('#import-summary')) && !(await visible('#import-confirm')), await text('#import-summary'));
+    check('the only button closes', (await text('#import-cancel')) === 'Close');
+    await click('import-cancel'); await sleep(300);
+    await choose({ bytes: 4000, fill: 0 }, 'photo.csv');
+    check('a file that is not text is refused', /does not look like a CSV/.test(await text('#import-summary')) && !(await visible('#import-confirm')), await text('#import-summary'));
+    await click('import-cancel'); await sleep(300);
+    await choose('name\n' + Array.from({ length: 501 }, (_, i) => 'Habit ' + i).join('\n'));
+    check('more than 500 rows is refused', /501 rows/.test(await text('#import-summary')) && /500/.test(await text('#import-summary')) && !(await visible('#import-confirm')), await text('#import-summary'));
+    await click('import-cancel'); await sleep(300);
+    await choose('colour,size\nred,big');
+    check('a file with no name column says what is expected', /first line must name the columns/i.test(await text('#import-summary')), await text('#import-summary'));
+    await click('import-cancel'); await sleep(300);
+    check('none of them stored anything', (await adds()) === 0 && (await names()) === 'Read');
+    await size(320, 640); await sleep(300);
+    await choose('name,category\n' + Array.from({ length: 40 }, (_, i) => `A fairly long habit name number ${i} to wrap,health`).join('\n') + '\nBad,knitting');
+    check('320px: a long preview fits the screen and scrolls inside the sheet', (await ev(`(() => { const d = document.querySelector('#import-modal .dialog').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && d.left >= 0 && d.right <= innerWidth + 1 && d.bottom <= innerHeight + 1 && d.top >= 0; })()`)) === true);
+    check('320px: both buttons are 44px targets', (await ev(`[...document.querySelectorAll('#import-modal .dialog-actions button')].filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().height >= 44)`)) === true);
+    await click('import-cancel'); await sleep(300);
+    noExceptions();
+  });
+
+  scenario('data: everything stored can be downloaded as one file', async () => {
+    const habits = { a: H('Read', { completedDates: [day(1)], journals: [{ date: new Date().toISOString(), text: 'A good chapter.' }] }), trashed: H('Old', { deletedAt: Date.now() }), other: H('Theirs', { userId: 'someone-else' }) };
+    await boot({ seed: seed(PASSWORD, { habits, profile: { xp: 300, fcmToken: 'tok-abcdefghijklmnop-SECRET9' }, extra: { theme: 'dark', habitly_sound: 'on' } }), initScript: spy }); await toProfile();
+    check('Profile offers the whole of your data', await visible('#export-all-btn'));
+    await click('export-all-btn'); await sleep(1200);
+    const files = await ev(`window.__files`);
+    check('one dated .json file is downloaded', files.length === 1 && files[0] === 'habitly-everything-' + day(0) + '.json', JSON.stringify(files));
+    let all = {}; try { all = JSON.parse(await lastBlob()); } catch (_) {}
+    check('it names itself and its version', all.format === 'habitly-export' && all.version === 1 && /sent nowhere/.test(all.about || ''));
+    check('it holds the account', !!all.account && all.account.email === 'test@example.com' && all.account.name === 'Test User' && all.account.signInWith.join() === 'password', JSON.stringify(all.account));
+    check('the stored profile', !!all.profile && all.profile.xp === 300);
+    check('every habit of this account, deleted ones too, with notes, and nobody else\'s', !!all.habits && all.habits.map(h => h.name).sort().join() === 'Old,Read' && all.habits.find(h => h.name === 'Read').journals[0].text === 'A good chapter.', JSON.stringify((all.habits || []).map(h => h.name)));
+    check('and what this device keeps', !!all.thisDevice && all.thisDevice.storage.theme === 'dark' && all.thisDevice.storage.habitly_sound === 'on' && Array.isArray(all.thisDevice.caches));
+    check('the push token is not written out whole', !/SECRET9|abcdefghijklmnop/.test(JSON.stringify(all.profile || {})) && /ending in/.test(String((all.profile || {}).fcmToken)), String((all.profile || {}).fcmToken));
+    check('it says it is done', /Your data was downloaded/.test(await ev(`document.getElementById('toast-container').textContent`)));
+    check('analytics heard only the format', (await ev(`(window.__mockEvents || []).some(e => e.name === 'export' && e.params.format === 'json')`)) === true);
+    for (const w of [320, 1280]) {
+      await size(w, 760); await sleep(300);
+      check(`${w}px: the data rows fit`, (await ev(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.settings-group[data-group="data"] button')].every(b => { const r = b.getBoundingClientRect(); return r.right <= innerWidth + 1 && (innerWidth > 700 || r.height >= 44); })`)) === true);
+    }
+    noExceptions();
+  });
 };

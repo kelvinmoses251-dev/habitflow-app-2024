@@ -934,6 +934,18 @@
 
             <!-- Batch 9, track C. Self-contained groups, placed after the Settings card's last row; each belongs in
                  the section of the same name (data-group). -->
+            <section class="settings-group" data-group="data">
+              <h3 class="settings-group-title">Your data</h3>
+              <div class="setting-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="setting-label">Import habits</span></div>
+                <button id="import-btn" class="btn-link" type="button">Choose a CSV file</button>
+                <input type="file" id="import-file" class="hidden" accept=".csv,text/csv,text/plain" aria-label="A CSV file of habits to import" tabindex="-1" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-download"/></svg><span class="setting-label">All your data</span></div>
+                <button id="export-all-btn" class="btn-link" type="button">Download<span class="sr-only"> everything stored, as one file</span></button>
+              </div>
+            </section>
             <section class="settings-group" data-group="account">
               <h3 class="settings-group-title">Account details</h3>
               <div class="setting-row">
@@ -1282,6 +1294,21 @@
         <button id="account-save" class="btn-primary" type="submit">Save</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- Import habits: what a chosen file would add, shown before anything is stored (data-import.js) -->
+<div id="import-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="import-title">
+  <div class="dialog dialog-scroll">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="import-title">Import habits</h2>
+    <p class="dialog-text" id="import-summary" aria-live="polite"></p>
+    <p class="account-note" id="import-note"></p>
+    <div id="import-lists" class="import-lists"></div>
+    <div class="dialog-actions">
+      <button id="import-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
+      <button id="import-confirm" class="btn-primary" type="button" hidden>Add</button>
+    </div>
   </div>
 </div>
 

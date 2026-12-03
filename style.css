@@ -1891,3 +1891,20 @@ a.rate-row:hover { background: var(--row-hover); }
 
 /* A dialog button that is hidden stays hidden, whatever its button class says about display */
 .modal button[hidden] { display: none; }
+
+/* ── Batch 9, track C: account, data, reminders and privacy ───────────────────────────────────────────────
+   Rows added to Profile by this track sit in .settings-group sections; the dialogs are ordinary .modal sheets. */
+.settings-group { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.settings-group-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); padding: var(--sp-4) 0 var(--sp-1); }
+.settings-group .setting-row .btn-link { min-height: 44px; min-width: 44px; flex: none; }
+.setting-note { flex: 1 1 12rem; max-width: 22rem; font-variant-numeric: normal; line-height: var(--lh-snug); }
+.account-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.account-field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
+.account-field[hidden] { display: none; }
+.account-field .field-msg { margin-top: 0; font-weight: 400; }
+.account-reset { align-self: flex-start; min-height: 44px; margin-left: -.5rem; }
+.account-reset[hidden] { display: none; }
+.account-note { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.account-note:empty { display: none; }
+.btn-primary.btn-danger { background: var(--danger); color: var(--surface); }
+.btn-primary.btn-danger:hover, .btn-primary.btn-danger:active { background: var(--danger); opacity: .9; }

@@ -931,6 +931,28 @@
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-label">Export data</span></div>
               <button id="export-data-btn" class="btn-link" type="button">Download PDF</button>
             </div>
+
+            <!-- Batch 9, track C. Self-contained groups, placed after the Settings card's last row; each belongs in
+                 the section of the same name (data-group). -->
+            <section class="settings-group" data-group="account">
+              <h3 class="settings-group-title">Account details</h3>
+              <div class="setting-row">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="setting-label">Name</span></div>
+                <button id="account-name-btn" class="btn-link" type="button">Change<span class="sr-only"> your name</span></button>
+              </div>
+              <div class="setting-row" id="account-email-row" hidden>
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-edit"/></svg><span class="setting-label">Email address</span></div>
+                <button id="account-email-btn" class="btn-link" type="button">Change<span class="sr-only"> your email address</span></button>
+              </div>
+              <div class="setting-row" id="account-password-row" hidden>
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="setting-label">Password</span></div>
+                <button id="account-password-btn" class="btn-link" type="button">Change<span class="sr-only"> your password</span></button>
+              </div>
+              <div class="setting-row" id="account-google-row" hidden>
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="setting-label">Email and password</span></div>
+                <span class="setting-val setting-note">You sign in with Google, so both are managed in your Google account.</span>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -1239,6 +1261,27 @@
     <div class="dialog-actions">
       <button id="confirm-export-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- Account: name, email address, password and deleting, in one dialog (account.js, fetched when first opened) -->
+<div id="account-modal" class="modal hidden" data-sticky role="dialog" aria-modal="true" aria-labelledby="account-title">
+  <div class="dialog dialog-narrow">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <h2 class="dialog-title" id="account-title">Your account</h2>
+    <p class="dialog-text" id="account-text"></p>
+    <form id="account-form" class="account-form" novalidate>
+      <label class="account-field" id="account-name-field"><span>Name</span><input type="text" id="account-name" maxlength="40" autocomplete="name" /></label>
+      <label class="account-field" id="account-email-field"><span>New email address</span><input type="email" id="account-email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" /></label>
+      <label class="account-field" id="account-current-field"><span>Current password</span><input type="password" id="account-current" autocomplete="current-password" /></label>
+      <label class="account-field" id="account-new-field"><span>New password</span><input type="password" id="account-new" autocomplete="new-password" /></label>
+      <button id="account-reset" class="btn-link account-reset" type="button" hidden>Forgot it? Email me a reset link</button>
+      <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button id="account-cancel" data-dismiss class="btn-secondary" type="button">Cancel</button>
+        <button id="account-save" class="btn-primary" type="submit">Save</button>
+      </div>
+    </form>
   </div>
 </div>
 

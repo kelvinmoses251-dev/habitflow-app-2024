@@ -226,6 +226,38 @@ export async function deleteUser() {
 }
 export const getAdditionalUserInfo = cred => ({ isNewUser: !!(cred && cred.__new) });
 
+// Account management. Confirming who you are makes the sign-in fresh again (window.__mockAuthAgeMs = 0), as it does
+// with Firebase. The account's password is window.__mockPassword, or 'right-pass' until one is set.
+//   window.__mockReauthFails = an auth error code   the next confirmations fail that way (too many attempts...)
+//   window.__mockPopupError                         the Google prompt fails that way, as at sign-in
+//   window.__mockReauths                            how many times identity was confirmed
+const recent = () => { if ((W.__mockAuthAgeMs || 0) > 5 * 60000) fail('auth/requires-recent-login'); };
+const confirmed = u => { W.__mockAuthAgeMs = 0; W.__mockReauths = (W.__mockReauths || 0) + 1; return { user: u }; };
+export const EmailAuthProvider = { credential: (email, password) => ({ email, password }) };
+export async function reauthenticateWithCredential(u, cred) {
+  if (W.__mockReauthFails) fail(W.__mockReauthFails);
+  if (!cred || cred.email !== u.email) fail('auth/user-mismatch');
+  if (cred.password !== (W.__mockPassword || 'right-pass')) fail('auth/invalid-credential');
+  return confirmed(u);
+}
+export async function reauthenticateWithPopup(u) {
+  if (W.__mockPopupError) fail(W.__mockPopupError);
+  if (W.__mockReauthFails) fail(W.__mockReauthFails);
+  return confirmed(u);
+}
+// Like Firebase, the address does not change here: a message goes to the new one and the change waits for its link.
+export async function verifyBeforeUpdateEmail(u, email) {
+  recent();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) fail('auth/invalid-email');
+  if (String(email).startsWith('taken@')) fail('auth/email-already-in-use');
+  (W.__mockEmails ||= []).push({ type: 'change', email });
+}
+export async function updatePassword(_u, password) {
+  recent();
+  if (String(password).length < 6) fail('auth/weak-password');
+  W.__mockPassword = password;
+}
+
 // ── Analytics: record events so tests can assert on them ──
 export const isSupported = async () => true;
 export const getAnalytics = () => ({});

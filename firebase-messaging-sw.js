@@ -91,7 +91,8 @@ self.addEventListener('install', (event) => {
 const GEN_PREFIX = 'habitly-gen-', META_CACHE = 'habitly-meta';
 // Loaded by app.js on demand, so index.html does not mention them; they belong to a generation all the same.
 const ON_DEMAND = ['/palette.js?v=1', '/palette-logic.js?v=1', '/templates.js?v=1', '/coach.js?v=1',
-  '/stats.js?v=1', '/stats-page.js?v=1', '/stats-review.js?v=1', '/stats-export.js?v=1', '/habit-history.js?v=1', '/habit-page.js?v=1'];
+  '/stats.js?v=1', '/stats-page.js?v=1', '/stats-review.js?v=1', '/stats-export.js?v=1', '/habit-history.js?v=1', '/habit-page.js?v=1',
+  '/account.js?v=1'];
 const LAZY = /^\/shot-[\w-]+\.(webp|png)$/;       // landing pictures: fetched when scrolled to, never in advance
 async function meta(key, value) {
   const c = await caches.open(META_CACHE), at = '/__habitly-' + key;

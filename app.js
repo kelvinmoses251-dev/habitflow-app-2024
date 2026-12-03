@@ -1210,7 +1210,7 @@ function initRouter() {
 const ESC_CLOSERS = [   // ordered top of the stack first
   ['palette', 'palette-close'], ['shortcuts-modal', 'shortcuts-close'], ['sync-modal', 'sync-close'], ['notices-modal', 'notices-close'], ['install-modal', 'install-close'], ['story-modal', 'story-close'], ['review-modal', 'review-close'],
   ['share-card-modal', 'share-card-close'], ['milestone-modal', 'milestone-close'], ['level-up-modal', 'level-up-claim-btn'], ['level-modal', 'level-close'], ['achievements-modal', 'achievements-close'], ['comeback-modal', 'comeback-cancel'], ['recap-modal', 'recap-close'],
-  ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
+  ['account-modal', 'account-cancel'], ['confirm-export-modal', 'confirm-export-cancel'], ['confirm-check-modal', 'confirm-check-cancel'],
   ['crop-modal', 'crop-cancel'], ['recovery-modal', 'recovery-close'], ['archive-modal', 'archive-close'], ['library-modal', 'library-close'],
   ['habit-sheet', 'habit-cancel'], ['timer-modal', 'timer-close'], ['all-done-overlay', 'all-done-close'],
   ['focus-view', 'focus-exit'],
@@ -4011,6 +4011,7 @@ function renderProfile() {
   document.getElementById('s-habit-count').textContent = allHabits.length;
   const since = new Date(currentUser.metadata.creationTime);
   document.getElementById('s-member-since').textContent = since.toLocaleDateString('en', { month: 'short', year: 'numeric' });
+  drawAccountRows();
   updateXPUI();
   updateStreakShieldUI();
 }
@@ -4197,59 +4198,60 @@ if (confirmExportYes) {
   confirmExportYes.addEventListener('click', executeDataExport);
 }
 
-const delAccBtn = document.getElementById('delete-account-btn');
-if (delAccBtn) {
-  delAccBtn.addEventListener('click', async () => {
-    if (!confirm('Are you sure you want to completely delete your account and all your habits? This cannot be undone.')) return;
-    const user = currentUser;
-    delAccBtn.disabled = true;
-    let erasing = false;
-    try {
-      // 1) Check everything that could stop us BEFORE erasing anything. Firebase only deletes a login that
-      //    signed in within the last few minutes, and deletes must reach the server, so being offline or
-      //    having an old sign-in used to leave people with their data gone and their account still there.
-      if (!navigator.onLine) {
-        toast('You are offline. Connect to the internet to delete your account.', 'error', 6000);
-        return;
-      }
-      const { authTime } = await user.getIdTokenResult(true);
-      if (Date.now() - new Date(authTime).getTime() > 4 * 60000) {
-        toast('For security, please sign out and sign back in, then delete your account straight away.', 'error', 8000);
-        return;
-      }
-
-      // 2) Stop everything that writes to this account, so the profile is not re-created behind us.
-      erasing = true;
-      deletingAccount = true;
-      if (unsubHabits) { unsubHabits(); unsubHabits = null; }
-      if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
-
-      // 3) Erase every habit this account owns (asked from the server, so "Recently deleted" ones are included).
-      const mine = await getDocs(query(collection(db, 'habits'), where('userId', '==', user.uid)));
-      await Promise.all(mine.docs.map(d => deleteDoc(doc(db, 'habits', d.id))));
-      await deleteDoc(doc(db, 'users', user.uid));
-
-      // 4) Finally the login itself.
-      await deleteUser(user);
-      toast('Account deleted.', 'info');
-    } catch (err) {
-      console.warn('Account deletion failed:', err);
-      toast(err.code === 'auth/requires-recent-login'
-        ? 'For security, please sign out and sign back in, then delete your account straight away.'
-        : erasing ? 'Could not finish deleting your account. Check your connection and tap Delete again.'
-                  : 'Could not start deleting your account. Check your connection and try again.', 'error', 8000);
-      if (erasing && currentUser && currentUser.uid === user.uid) {
-        // Still signed in: bring the app back to life so Delete can be retried
-        deletingAccount = false;
-        updateAvatars(user);
-        subscribeToHabits();
-      }
-    } finally {
+// ── Account: name, email, password, deleting (account.js, fetched when first opened) ──
+// Erases everything this account owns, then the login. Whoever calls this has already confirmed who the person is
+// (account.js), because Firebase only deletes a login that signed in within the last few minutes. True when done.
+async function eraseAccount(user) {
+  deletingAccount = true;
+  try {
+    // 1) Stop everything that writes to this account, so the profile is not re-created behind us.
+    if (unsubHabits) { unsubHabits(); unsubHabits = null; }
+    if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
+    // 2) Erase every habit this account owns (asked from the server, so "Recently deleted" ones are included).
+    const mine = await getDocs(query(collection(db, 'habits'), where('userId', '==', user.uid)));
+    await Promise.all(mine.docs.map(d => deleteDoc(doc(db, 'habits', d.id))));
+    await deleteDoc(doc(db, 'users', user.uid));
+    // 3) Finally the login itself.
+    await deleteUser(user);
+    toast('Account deleted.', 'info');
+    return true;
+  } catch (err) {
+    console.warn('Account deletion failed:', err);
+    if (currentUser && currentUser.uid === user.uid) {
+      // Still signed in: bring the app back to life so Delete can be retried
       deletingAccount = false;
-      delAccBtn.disabled = false;
+      updateAvatars(user);
+      subscribeToHabits();
     }
+    return false;
+  } finally {
+    deletingAccount = false;
+  }
+}
+let accountMod = null;
+async function openAccount(mode) {
+  if (!currentUser) return;
+  try { accountMod ||= await import('./account.js?v=1'); }
+  catch (_) { toast('Could not open that. Check your connection and try again.', 'error'); return; }
+  accountMod.open(mode, {
+    auth, user: currentUser, toast, setBusy, setFieldError, clearFieldError, track, erase: eraseAccount,
+    nameChanged(name) {
+      backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), { displayName: name }, { merge: true }), 'save your name', true);
+      updateAvatars(currentUser);
+      renderProfile();
+    },
   });
 }
+// Email and password belong to accounts that have a password; one that signs in with Google is told where they live.
+function drawAccountRows() {
+  const ways = Array.isArray(currentUser.providerData) ? currentUser.providerData.map(p => p && p.providerId) : [];
+  const password = ways.includes('password');
+  document.getElementById('account-email-row').hidden = !password;
+  document.getElementById('account-password-row').hidden = !password;
+  document.getElementById('account-google-row').hidden = password || !ways.includes('google.com');
+}
+for (const [id, mode] of [['account-name-btn', 'name'], ['account-email-btn', 'email'], ['account-password-btn', 'password'], ['delete-account-btn', 'delete']])
+  document.getElementById(id)?.addEventListener('click', () => openAccount(mode));
 
 // ── Push Notifications ────────────────────────────────────
 const VAPID_KEY = "BE5rwPAdz5SJaPh4ML2Mqb8L-Ecdqj6lBjxpmMEt8T8VCkhvx3IjJuJ2GV5pa_80-YxE2rXXZ4SJbKGLAP-es1k";

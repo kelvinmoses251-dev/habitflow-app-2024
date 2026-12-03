@@ -42,7 +42,10 @@ module.exports = (scenario, c) => {
   // Wait until the app is signed in and its habits have arrived: a fixed delay was occasionally too short on a busy machine.
   const clickDelete = async () => {
     await waitFor(`!document.getElementById('app').classList.contains('hidden') && document.getElementById('habits').getAttribute('aria-busy') !== 'true'`, 8000);
-    return ev(`window.confirm = () => true; document.getElementById('delete-account-btn').click(); 0`);
+    // Since batch 9 the question is asked in the app's own dialog (account.js), which also confirms who you are
+    await ev(`document.getElementById('delete-account-btn').click(); 0`);
+    await waitFor(`!document.getElementById('account-modal').classList.contains('hidden')`, 6000); await sleep(300);
+    return ev(`document.getElementById('account-save').click(); 0`);
   };
   const state = async () => JSON.parse(await ev(`JSON.stringify({ h: Object.keys(__mockDB.habits || {}), u: Object.keys(__mockDB.users || {}), user: !!__mockAuth.currentUser })`));
   const habits = () => ({ a: habit(), trashed: habit({ deletedAt: Date.now() }), other: habit({ userId: 'someone-else' }) });
@@ -58,7 +61,8 @@ module.exports = (scenario, c) => {
     noExceptions();
   });
 
-  scenario('delete account: an old sign-in is refused before anything is erased', async () => {
+  // An account with a password or Google confirms who it is in the dialog (60-account.js). This one has neither.
+  scenario('delete account: an old sign-in that cannot be confirmed in place is refused before anything is erased', async () => {
     await boot({ seed: seed(habits(), { xp: 900 }), initScript: 'window.__mockAuthAgeMs = 3600000;' });
     await sleep(800); await clickDelete(); await sleep(1200);
     const s = await state();

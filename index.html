@@ -934,6 +934,35 @@
 
             <!-- Batch 9, track C. Self-contained groups, placed after the Settings card's last row; each belongs in
                  the section of the same name (data-group). -->
+            <section class="settings-group" data-group="reminders">
+              <h3 class="settings-group-title">Reminder settings</h3>
+              <div class="setting-row setting-row-wrap">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="setting-label" id="remind-times-label">Reminder times</span></div>
+                <div id="remind-times" class="remind-times" role="group" aria-labelledby="remind-times-label">
+                  <select aria-label="First reminder time"></select>
+                  <select aria-label="Second reminder time"></select>
+                  <select aria-label="Third reminder time"></select>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="setting-label" id="quiet-days-label">Quiet days</span></div>
+                <div id="quiet-days" class="quiet-days" role="group" aria-labelledby="quiet-days-label">
+                  <label class="day-chip"><input type="checkbox" value="1" aria-label="No reminders on Mondays" /><span>Mon</span></label>
+                  <label class="day-chip"><input type="checkbox" value="2" aria-label="No reminders on Tuesdays" /><span>Tue</span></label>
+                  <label class="day-chip"><input type="checkbox" value="3" aria-label="No reminders on Wednesdays" /><span>Wed</span></label>
+                  <label class="day-chip"><input type="checkbox" value="4" aria-label="No reminders on Thursdays" /><span>Thu</span></label>
+                  <label class="day-chip"><input type="checkbox" value="5" aria-label="No reminders on Fridays" /><span>Fri</span></label>
+                  <label class="day-chip"><input type="checkbox" value="6" aria-label="No reminders on Saturdays" /><span>Sat</span></label>
+                  <label class="day-chip"><input type="checkbox" value="0" aria-label="No reminders on Sundays" /><span>Sun</span></label>
+                </div>
+              </div>
+              <div class="setting-row setting-row-wrap">
+                <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-phone"/></svg><span class="setting-label" id="remind-devices-label">Devices with reminders</span></div>
+                <ul id="remind-devices" class="remind-devices" aria-labelledby="remind-devices-label"></ul>
+                <p id="remind-devices-none" class="setting-hint" hidden>No device has reminders on. Switch on Daily reminders to add this one.</p>
+              </div>
+              <p class="setting-hint">One notification at each time, on every device listed, and only while something is still open that day. A habit with its own reminder time is named at that time instead. Nothing is sent on a quiet day.</p>
+            </section>
             <section class="settings-group" data-group="data">
               <h3 class="settings-group-title">Your data</h3>
               <div class="setting-row">

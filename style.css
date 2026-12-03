@@ -1915,3 +1915,15 @@ a.rate-row:hover { background: var(--row-hover); }
 .import-group li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); font-size: var(--fs-ui); overflow-wrap: anywhere; min-width: 0; }
 .import-group li:last-child { border-bottom: 0; }
 .import-detail { color: var(--text-2); font-size: var(--fs-sm); }
+.setting-hint { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; padding: var(--sp-2) 0 var(--sp-3); }
+.setting-hint[hidden] { display: none; }
+.setting-row .setting-hint { flex: 1 1 100%; padding: 0; }
+.remind-times { flex: 1 1 15rem; max-width: 24rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.remind-times select { min-height: 44px; padding-left: var(--sp-2); padding-right: var(--sp-1); }
+.quiet-days { flex: 1 1 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); }
+.remind-devices { flex: 1 1 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.remind-devices:empty { display: none; }
+.remind-devices li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 44px; min-width: 0; }
+.remind-device { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.remind-device strong { font-weight: 500; }
+.remind-device span { font-size: var(--fs-sm); color: var(--text-2); }

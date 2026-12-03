@@ -444,6 +444,7 @@ function resetUserState() {
   userAllDoneBonusDate = null;
   userDocLoaded = false;
   profilePushToken = null;
+  profileReminders = {};
   devicePushToken = null;
   profileHasXP = true;
   habitsLoaded = false;
@@ -1737,6 +1738,8 @@ function updateAvatars(user) {
   userProfileUnsubscribe = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
     let photoURL = user.photoURL;
     profilePushToken = (docSnap.exists() && docSnap.data().fcmToken) || null;
+    profileReminders = docSnap.exists() ? (({ fcmToken, devices, remindAt, quietDays }) => ({ fcmToken, devices, remindAt, quietDays }))(docSnap.data()) : {};
+    if (remindersMod || location.hash === '#profile') drawReminderSettings();
     if (docSnap.exists()) {
       const uData = docSnap.data();
       if (uData.avatar) photoURL = uData.avatar;
@@ -4012,6 +4015,7 @@ function renderProfile() {
   const since = new Date(currentUser.metadata.creationTime);
   document.getElementById('s-member-since').textContent = since.toLocaleDateString('en', { month: 'short', year: 'numeric' });
   drawAccountRows();
+  drawReminderSettings();
   updateXPUI();
   updateStreakShieldUI();
 }
@@ -4296,11 +4300,51 @@ let devicePushToken = null;    // this browser's push token, once registered in 
 let profilePushToken = null;   // the token saved on the profile (may belong to another device)
 const userTimeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (_) { return null; } };
 
-// Stop reminders to this device. Only removes the saved token if it is this device's own.
+// Reminder settings (reminders.js, fetched when reminders are set up or Profile shows them): the hours, the quiet
+// days and the list of devices, all optional fields on the profile. profileReminders is the profile's copy of them.
+let profileReminders = {};
+let remindersMod = null, remindersLoading = null;
+const loadReminders = () => (remindersLoading ||= import('./reminders.js?v=1').then(m => (remindersMod = m), () => { remindersLoading = null; return null; }));
+// This device's name in the list of devices: random, made here, and kept on this device only.
+let sessionDeviceId = null;
+function deviceId(make) {
+  try { const kept = localStorage.getItem('habitly_device'); if (kept) return kept; } catch (_) {}
+  if (!sessionDeviceId && make) { sessionDeviceId = make(); try { localStorage.setItem('habitly_device', sessionDeviceId); } catch (_) {} }
+  return sessionDeviceId;
+}
+// A change from reminders.js, stored: merged into the profile, with null meaning "delete this".
+function saveProfileChange(change) {
+  if (!currentUser || !change || !Object.keys(change).length) return Promise.resolve();
+  const gone = v => (v === null ? deleteField() : v);
+  const data = { ...change };
+  if ('fcmToken' in data) data.fcmToken = gone(data.fcmToken);
+  if (data.devices) data.devices = Object.fromEntries(Object.entries(data.devices).map(([id, d]) => [id, gone(d)]));
+  return setDoc(doc(db, 'users', currentUser.uid), data, { merge: true });
+}
+async function drawReminderSettings() {
+  const m = remindersMod || await loadReminders();
+  if (!m || !currentUser) return;
+  m.draw({
+    profile: profileReminders, deviceId: deviceId(), today: todayStr(), hourLabel, track,
+    save: (change, what) => backgroundWrite(setDoc(doc(db, 'users', currentUser.uid), change, { merge: true }), what),
+    removeDevice(id, mine) {
+      if (mine) { setRemindersWanted(false); devicePushToken = null; document.getElementById('notif-toggle').checked = false; }
+      backgroundWrite(saveProfileChange(m.removeChange(profileReminders, id)), 'remove that device');
+      toast(mine ? 'Reminders turned off on this device' : 'That device will get no more reminders', 'info');
+    },
+  });
+}
+
+// Stop reminders to this device: its entry in the list goes, and the single token too if it is this device's own
+// (it moves to another of the person's devices when there is one).
 function removePushToken() {
-  if (!currentUser || !devicePushToken || profilePushToken !== devicePushToken) return Promise.resolve();
+  if (!currentUser || !devicePushToken) return Promise.resolve();
+  const token = devicePushToken;
   devicePushToken = null;
-  return updateDoc(doc(db, 'users', currentUser.uid), { fcmToken: deleteField() });
+  if (!remindersMod) return profilePushToken === token ? updateDoc(doc(db, 'users', currentUser.uid), { fcmToken: deleteField() }) : Promise.resolve();
+  const mine = Object.entries(profileReminders.devices || {}).find(([, d]) => d && d.token === token);
+  if (!mine && profilePushToken !== token) return Promise.resolve();
+  return saveProfileChange(remindersMod.removeChange(profileReminders, mine ? mine[0] : null));
 }
 
 const NOTIF_ASKED_KEY = 'habitly_notif_asked';
@@ -4339,11 +4383,15 @@ async function requestNotificationPermission() {
     const token = await getToken(messaging, { vapidKey: VAPID_KEY });
     if (!token || !currentUser) return;
     devicePushToken = token;
+    // This device joins the list of devices that get reminders (reminders.js). The profile is read first when it has
+    // not arrived yet, so a token saved by another device is kept as an entry of its own instead of being replaced.
+    const uid = currentUser.uid, m = await loadReminders();
+    let known = profileReminders;
+    if (m && !userDocLoaded) { try { const snap = await getDoc(doc(db, 'users', uid)); known = snap.exists() ? snap.data() : {}; } catch (_) { /* offline: what we have */ } }
+    if (!currentUser || currentUser.uid !== uid || devicePushToken !== token) return;       // signed out or switched off meanwhile
+    const change = m ? m.registerChange(known, { id: deviceId(m.newDeviceId), token, label: m.deviceLabel(navigator.userAgent), today: todayStr() }) : { fcmToken: token };
     // tz lets the reminder job work in the user's own day and send at their morning / evening
-    backgroundWrite(setDoc(doc(db, 'users', currentUser.uid),
-      { fcmToken: token, email: currentUser.email, tz: userTimeZone() },
-      { merge: true }
-    ), 'turn on reminders', true);
+    backgroundWrite(saveProfileChange({ ...change, email: currentUser.email, tz: userTimeZone() }), 'turn on reminders', true);
   } catch (err) {
     console.warn('Notification setup:', err.message);
   }

@@ -262,4 +262,104 @@ module.exports = (scenario, c) => {
     }
     noExceptions();
   });
+
+  // ── 84: reminder settings ───────────────────────────────
+  const push = (perm, token = 'tok-A') => `(() => { window.__perm = ${JSON.stringify(perm)}; window.__mockFcmToken = ${JSON.stringify(token)};
+    Object.defineProperty(Notification, 'permission', { get() { return window.__perm; }, configurable: true });
+    Notification.requestPermission = async () => { window.__perm = 'granted'; return 'granted'; }; })();`;
+  const stored = async () => JSON.parse(await ev(`JSON.stringify(__mockDB.users['u-test'] || {})`));
+  const times = () => ev(`[...document.querySelectorAll('#remind-times select')].map(s => s.value).join(',')`);
+  const pick = async (i, value) => { await ev(`(() => { const s = document.querySelectorAll('#remind-times select')[${i}]; s.value = ${JSON.stringify(String(value))}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(500); };
+  const quiet = async (weekday, on) => { await ev(`(() => { const b = document.querySelector('#quiet-days input[value="${weekday}"]'); b.checked = ${on}; b.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(500); };
+  const devices = () => ev(`[...document.querySelectorAll('#remind-devices li')].map(li => li.querySelector('.remind-device').textContent.replace(/\\s+/g, ' ').trim()).join(' | ')`);
+  const remindersReady = () => waitFor(`document.querySelectorAll('#remind-times select')[0] && document.querySelectorAll('#remind-times select')[0].options.length === 24`, 8000);
+
+  scenario('reminders: up to three reminder times can be chosen, to the hour', async () => {
+    await boot({ seed: seed(PASSWORD, { profile: { xp: 300 }, extra: { habitly_reminders: 'off' } }) }); await toProfile();
+    check('Profile has reminder settings', (await remindersReady()) && (await visible('#remind-times')));
+    check('an account that never chose shows the morning and evening it already gets', (await times()) === '8,20,', await times());
+    check('showing them stores nothing', !('remindAt' in await stored()), JSON.stringify(await stored()));
+    check('three times at most: the first is always set, the others can be off', (await ev(`(() => { const s = [...document.querySelectorAll('#remind-times select')]; return s.length === 3 && s[0].options.length === 24 && s[1].options[0].value === '' && s[2].options[0].textContent === 'Off' && s.every(x => !!(x.getAttribute('aria-label') || x.labels.length)); })()`)) === true);
+    await pick(0, 7);
+    check('choosing an hour saves the list', JSON.stringify((await stored()).remindAt) === '[7,20]', JSON.stringify((await stored()).remindAt));
+    await pick(2, 13);
+    check('a third is kept in order', JSON.stringify((await stored()).remindAt) === '[7,13,20]' && (await times()) === '7,13,20', JSON.stringify((await stored()).remindAt) + ' ' + await times());
+    await pick(1, 20);
+    check('the same hour twice counts once', JSON.stringify((await stored()).remindAt) === '[7,20]' && (await times()) === '7,20,', JSON.stringify((await stored()).remindAt) + ' ' + await times());
+    await pick(1, '');
+    check('switching one off leaves the rest', JSON.stringify((await stored()).remindAt) === '[7]' && (await times()) === '7,,', await times());
+    await ev(`window.__mockRemote('users', 'u-test', { remindAt: [6, 22] })`); await sleep(600);
+    check('a change made on another device shows here', (await times()) === '6,22,', await times());
+    check('analytics heard that times changed, and how many, not which', (await ev(`(window.__mockEvents || []).some(e => e.name === 'reminder_times_changed') && (window.__mockEvents || []).filter(e => e.name === 'reminder_times_changed').every(e => Object.keys(e.params).filter(k => !/^page_/.test(k)).join() === 'count')`)) === true);
+    await ev(`location.reload()`); await sleep(800); await toProfile(); await remindersReady(); await sleep(400);
+    check('and they are still there after a reload', (await times()) === '6,22,', await times());
+    noExceptions();
+  });
+
+  scenario('reminders: quiet days can be chosen, and the settings fit a phone', async () => {
+    await boot({ seed: seed(PASSWORD, { profile: { xp: 300, quietDays: [6] }, extra: { habitly_reminders: 'off' } }) }); await toProfile(); await remindersReady(); await sleep(300);
+    check('seven days, each named, in a labelled group', (await ev(`(() => { const g = document.getElementById('quiet-days'), boxes = [...g.querySelectorAll('input[type="checkbox"]')]; return boxes.length === 7 && g.getAttribute('role') === 'group' && !!document.getElementById(g.getAttribute('aria-labelledby')) && boxes.map(b => b.value).sort().join('') === '0123456'; })()`)) === true);
+    check('the stored quiet day is ticked', (await ev(`[...document.querySelectorAll('#quiet-days input:checked')].map(b => b.value).join()`)) === '6');
+    await quiet(0, true);
+    check('ticking another saves both, in order', JSON.stringify((await stored()).quietDays) === '[0,6]', JSON.stringify((await stored()).quietDays));
+    await quiet(6, false);
+    check('unticking saves what is left', JSON.stringify((await stored()).quietDays) === '[0]', JSON.stringify((await stored()).quietDays));
+    await quiet(0, false);
+    check('no quiet days is an empty list', JSON.stringify((await stored()).quietDays) === '[]');
+    check('the rest of the profile is untouched', (await stored()).xp === 300 && !('remindAt' in await stored()) && !('devices' in await stored()), JSON.stringify(await stored()));
+    for (const w of [320, 390, 1280]) {
+      await size(w, 800); await sleep(300);
+      check(`${w}px: the reminder settings fit, with 44px targets on a phone`, (await ev(`(() => { const g = document.querySelector('.settings-group[data-group="reminders"]'); if (document.documentElement.scrollWidth > innerWidth) return 'scrolls sideways';
+        const bad = [...g.querySelectorAll('select, .day-chip, button')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || (innerWidth < 700 && r.height < 44); });
+        return bad.length ? bad.map(e => e.tagName + ' ' + Math.round(e.getBoundingClientRect().height)).join() : true; })()`)) === true);
+    }
+    await boot({ seed: seed(PASSWORD, { profile: { xp: 300, quietDays: [6], remindAt: [7] }, extra: { habitly_reminders: 'off' } }), colorScheme: 'dark' }); await toProfile(); await remindersReady(); await sleep(300);
+    check('dark: a ticked day stands out from an unticked one', (await ev(`(() => { const on = document.querySelector('#quiet-days input:checked').closest('.day-chip'), off = document.querySelector('#quiet-days input:not(:checked)').closest('.day-chip'); return getComputedStyle(on).backgroundColor !== getComputedStyle(off).backgroundColor; })()`)) === true);
+    noExceptions();
+  });
+
+  scenario('reminders: each device registers itself, the list shows them, and any can be removed', async () => {
+    const profile = { xp: 300, fcmToken: 'tok-B', devices: { phone0000001: { token: 'tok-B', label: 'Safari on iPhone', seen: day(12) } } };
+    await boot({ seed: seed(PASSWORD, { profile }), initScript: push('granted') }); await toProfile(); await remindersReady();
+    await waitFor(`Object.keys((__mockDB.users['u-test'] || {}).devices || {}).length === 2`, 6000); await sleep(400);
+    let p = await stored();
+    const mine = Object.keys(p.devices).find(k => k !== 'phone0000001');
+    check('this device adds itself with its own token, a label and today', !!mine && p.devices[mine].token === 'tok-A' && / on /.test(p.devices[mine].label) && p.devices[mine].seen === day(0), JSON.stringify(p.devices));
+    check('the other device is still registered', p.devices.phone0000001.token === 'tok-B');
+    check('its name is a random one kept on this device', /^[a-z0-9]{12}$/.test(mine || '') && (await ev(`localStorage.getItem('habitly_device')`)) === mine, mine);
+    check('the time zone is saved as before', p.tz === 'Africa/Lagos', p.tz);
+    check('the list shows both, this one marked, newest first', /^[A-Za-z ]+ on [A-Za-z]+ ?This device · Seen today \| Safari on iPhone ?Seen \d+ [A-Z][a-z]{2}/.test(await devices()), await devices());
+    check('no token is ever shown', !(await ev(`/tok-[AB]/.test(document.getElementById('page-profile').textContent)`)));
+    check('each Remove says which device it stops', (await ev(`[...document.querySelectorAll('#remind-devices button')].map(b => b.getAttribute('aria-label')).join(' | ')`)).includes('Stop reminders on Safari on iPhone'));
+    await ev(`[...document.querySelectorAll('#remind-devices li')].find(li => /iPhone/.test(li.textContent)).querySelector('button').click()`); await sleep(600);
+    p = await stored();
+    check('removing the other device takes it off the profile and the list', Object.keys(p.devices).join() === mine && !/iPhone/.test(await devices()), JSON.stringify(p.devices) + ' ' + await devices());
+    check('and reminders still reach this one', p.fcmToken === 'tok-A' && (await ev(`document.getElementById('notif-toggle').checked`)) === true, p.fcmToken);
+    await ev(`document.querySelector('#remind-devices button').click()`); await sleep(700);
+    p = await stored();
+    check('removing this device removes its token everywhere', !('fcmToken' in p) && Object.keys(p.devices || {}).length === 0, JSON.stringify(p));
+    check('the switch goes off and stays off', (await ev(`document.getElementById('notif-toggle').checked`)) === false && (await ev(`localStorage.getItem('habitly_reminders')`)) === 'off');
+    check('the list says no device has reminders', (await visible('#remind-devices-none')) && (await devices()) === '');
+    await ev(`(() => { const t = document.getElementById('notif-toggle'); t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(900);
+    p = await stored();
+    check('switching reminders back on registers it again, under the same name', p.fcmToken === 'tok-A' && Object.keys(p.devices).join() === mine && !(await visible('#remind-devices-none')), JSON.stringify(p));
+    noExceptions();
+  });
+
+  scenario('reminders: a profile from before the device list still works, and its one token can be removed', async () => {
+    await boot({ seed: seed(PASSWORD, { profile: { xp: 300, fcmToken: 'tok-old' }, extra: { habitly_reminders: 'off' } }), initScript: push('granted') }); await toProfile(); await remindersReady(); await sleep(500);
+    let p = await stored();
+    check('a device with reminders off changes nothing on the profile', p.fcmToken === 'tok-old' && !('devices' in p) && !('remindAt' in p) && !('quietDays' in p), JSON.stringify(p));
+    check('the list shows that one device, without a name', /A device set up earlier/.test(await devices()), await devices());
+    await ev(`(() => { const t = document.getElementById('notif-toggle'); t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(900);
+    p = await stored();
+    check('turning reminders on here keeps the older device too', Object.values(p.devices || {}).map(d => d.token).sort().join() === 'tok-A,tok-old' && p.fcmToken === 'tok-A', JSON.stringify(p));
+    await ev(`[...document.querySelectorAll('#remind-devices li')].find(li => /set up earlier/.test(li.textContent)).querySelector('button').click()`); await sleep(600);
+    p = await stored();
+    check('and the older one can be removed', Object.values(p.devices).map(d => d.token).join() === 'tok-A' && p.fcmToken === 'tok-A', JSON.stringify(p));
+    await click('logout-btn'); await sleep(1200);
+    p = await stored();
+    check('signing out takes this device off the list', !('fcmToken' in p) && Object.keys(p.devices || {}).length === 0, JSON.stringify(p));
+    noExceptions();
+  });
 };

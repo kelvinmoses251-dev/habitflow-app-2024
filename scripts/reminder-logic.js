@@ -56,6 +56,75 @@ function dueSlot(user, habits, now, isOpen) {
   return open ? key : null;
 }
 
+// ── Reminder settings (optional fields on users/{uid}; a profile with none of them behaves as it always did) ──
+//   remindAt   [7, 13, 21]   up to three hours of the day (the user's local time) for the general reminder,
+//                            in place of the morning and evening windows
+//   quietDays  [0, 6]        weekdays (0 = Sunday) on which nothing at all is sent
+//   devices    { id: { token, label, seen } }   every browser that has reminders on; fcmToken stays, as one of them
+const MAX_HOURS = 3, MAX_DEVICES = 10, LATE_HOURS = 2;
+const isHour = h => Number.isInteger(h) && h >= 0 && h <= 23;
+
+// The chosen hours, in order, or null when there are none to use (then the windows above apply).
+function remindHours(user) {
+  if (!user || !Array.isArray(user.remindAt)) return null;
+  const hours = [...new Set(user.remindAt.filter(isHour))].slice(0, MAX_HOURS).sort((a, b) => a - b);
+  return hours.length ? hours : null;
+}
+
+function isQuietDay(user, day) {
+  if (!user || !Array.isArray(user.quietDays)) return false;
+  return user.quietDays.includes(new Date(dayNumber(day) * 86400000).getUTCDay());
+}
+
+// Where reminders go: [{ id, token }], no token twice, the single saved token first and then the newest devices.
+// id is the key under `devices` (null for a token that is only in fcmToken, as older copies of the app save it).
+function tokensOf(user) {
+  if (!user) return [];
+  const usable = t => typeof t === 'string' && t !== '';
+  const devices = user.devices && typeof user.devices === 'object' && !Array.isArray(user.devices) ? user.devices : {};
+  const listed = Object.entries(devices).filter(([id, d]) => /^[\w-]{1,40}$/.test(id) && d && typeof d === 'object' && usable(d.token))
+    .sort(([, a], [, b]) => String(b.seen || '').localeCompare(String(a.seen || '')))
+    .map(([id, d]) => ({ id, token: d.token }));
+  const out = [];
+  if (usable(user.fcmToken)) out.push(listed.find(d => d.token === user.fcmToken) || { id: null, token: user.fcmToken });
+  for (const d of listed) if (!out.some(o => o.token === d.token)) out.push(d);
+  return out.slice(0, MAX_DEVICES);
+}
+
+// The general reminder that this hour belongs to, as the key remembered in lastReminder, or null.
+//   chosen hours: the newest one that has come, for up to two hours after it  ("2026-11-23-g07")
+//   otherwise:    the morning or evening window                               ("2026-11-23-am")
+function generalKey(user, day, hour) {
+  const hours = remindHours(user);
+  if (!hours) { const slot = reminderSlot(hour); return slot ? `${day}-${slot}` : null; }
+  const due = hours.filter(h => h <= hour).pop();
+  return due !== undefined && hour - due <= LATE_HOURS ? `${day}-g${String(due).padStart(2, '0')}` : null;
+}
+
+// A cheap first look, before a person's habits are read: could anything be due for them this hour?
+// Never says no where dueReminders() would say yes. `reminderHours` is the list of hours their habits ask for,
+// kept on the profile by the app.
+function couldBeDue(user, now) {
+  if (!tokensOf(user).length) return false;
+  const { day, hour } = localParts(now, user.tz);
+  if (isQuietDay(user, day)) return false;
+  const timed = Array.isArray(user.reminderHours) ? user.reminderHours : [];
+  return !!generalKey(user, day, hour) || timed.includes(hour) || timed.includes(hour - 1);
+}
+
+// What to change on the profile once a reminder has gone to each device. results: [{ id, token, ok, dead }],
+// dead meaning the token will never work again.
+//   sent            true when at least one device got it (only then is the reminder marked as sent)
+//   removeDevices   ids under `devices` to delete
+//   fcmToken        undefined: leave it; a string: the single token moves to a device that works; null: delete it
+function afterSend(user, results) {
+  const dead = (results || []).filter(r => !r.ok && r.dead);
+  const gone = new Set(dead.map(r => r.token));
+  let fcmToken;
+  if (user && gone.has(user.fcmToken)) { const live = tokensOf(user).find(t => !gone.has(t.token)); fcmToken = live ? live.token : null; }
+  return { sent: (results || []).some(r => r.ok), removeDevices: dead.map(r => r.id).filter(id => id !== null && id !== undefined), fcmToken };
+}
+
 // A habit may carry its own reminder hour (0 to 23, the user's local time). Anything else means "no time of its own".
 const hasHour = h => Number.isInteger(h.reminderHour) && h.reminderHour >= 0 && h.reminderHour <= 23;
 
@@ -65,14 +134,14 @@ const hasHour = h => Number.isInteger(h.reminderHour) && h.reminderHour >= 0 && 
 //   - every other habit: the morning and evening windows, as before     (key "2026-11-23-pm",  field lastReminder)
 // A habit with its own hour is never also chased in the general windows.
 function dueReminders(user, habits, now, isOpen) {
-  if (!user || !user.fcmToken) return null;
+  if (!tokensOf(user).length) return null;
   const { day, hour } = localParts(now, user.tz);
+  if (isQuietDay(user, day)) return null;
   const stillOpen = isOpen ? h => isOpen(h, day) : h => !isHabitDone(h, now, user.tz);
   const live = (habits || []).filter(h => h && !h.deletedAt);
 
-  // The general windows, for the habits that have no hour of their own
-  const slot = reminderSlot(hour);
-  const windowKey = slot ? `${day}-${slot}` : null;
+  // The general reminder (the windows, or the hours the person chose), for the habits that have no hour of their own
+  const windowKey = generalKey(user, day, hour);
   const windowDue = !!windowKey && user.lastReminder !== windowKey && live.filter(h => !hasHour(h)).some(stillOpen);
 
   // Habits with their own hour. The job is scheduled hourly but a run can start late or be dropped, so the hour
@@ -112,4 +181,4 @@ function buildMessage(token, body) {
   return { token, data: { title: 'Habitly', body, url: '/' }, webpush: { headers: { Urgency: 'normal', TTL: '7200' } } };
 }
 
-module.exports = { localParts, reminderSlot, isHabitDone, dueSlot, dueReminders, reminderBody, buildMessage };
+module.exports = { localParts, reminderSlot, isHabitDone, dueSlot, dueReminders, reminderBody, buildMessage, remindHours, isQuietDay, tokensOf, generalKey, couldBeDue, afterSend };

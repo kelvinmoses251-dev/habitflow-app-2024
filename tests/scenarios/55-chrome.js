@@ -159,7 +159,7 @@ module.exports = (scenario, c) => {
   const statsDrawn = () => waitFor(`!!document.querySelector('#stats-period [data-period]') && document.getElementById('stats-range').textContent.trim().length > 0`, 8000);
   const habitDrawn = () => waitFor(`!document.getElementById('habit-body').hidden && document.getElementById('page-habit').classList.contains('active') && /Read/.test(document.getElementById('habit-body').textContent)`, 8000);
   scenario('load: Home does not fetch the Stats or habit-page code until one is opened', async () => {
-    await boot({ seed: seed({ a: H('Read', { completedDates: [day(0), day(1), day(2)] }), b: H('Run', { order: 2 }) }) }); await rows(); await sleep(1200);
+    await boot({ seed: seed({ a: H('Read', { completedDates: [day(0), day(1), day(2)] }), b: H('Run', { order: 2 }) }), warm: false }); await rows(); await sleep(1200);
     check('opening Home fetches none of it', (await fetched()).length === 0, JSON.stringify(await fetched()));
     check('and the page does not ask for it in advance', await ev(`![...document.querySelectorAll('link[rel="modulepreload"]')].some(l => /stats|habit-page|habit-history/.test(l.getAttribute('href')))`));
     await ev(`location.hash = '#stats'`);
@@ -182,7 +182,7 @@ module.exports = (scenario, c) => {
     check('starting on a habit page draws it', await habitDrawn());
     await send('Network.setBlockedURLs', { urls: ['*stats-page.js*'] });
     try {
-      await boot({ seed: seed({ a: H('Read', { completedDates: [day(0)] }) }) }); await rows();
+      await boot({ seed: seed({ a: H('Read', { completedDates: [day(0)] }) }), warm: false }); await rows();
       await ev(`location.hash = '#stats'`);
       check('if the code cannot be fetched, the app says so instead of showing a broken page', await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Could not load Stats/.test(t.textContent))`, 8000));
       check('and Home is unharmed', await ev(`(location.hash = '#home', true)`) && await waitFor(`document.getElementById('page-home').classList.contains('active') && !!document.querySelector('#page-home .habit-item')`, 4000));

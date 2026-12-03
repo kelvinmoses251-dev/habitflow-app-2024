@@ -119,7 +119,12 @@ function check(name, cond, detail) {
 
   // Load the origin, wipe + seed storage, reload. `seed` is a map of localStorage keys.
   let initScriptId = null;
-  async function boot({ seed = {}, mobile = true, tz = 'Africa/Lagos', hash = '', colorScheme = 'light', initScript = null } = {}) {
+  // The app fetches some screens' code when they are first opened. Most scenarios are about what a screen does, not
+  // about that fetch, and wait a fixed moment after opening one; so each boot fetches those files ahead (warm), which
+  // keeps a slow machine or a far-away server from deciding the result. The scenarios about on-demand loading itself
+  // pass warm: false.
+  const LAZY_MODULES = [...new Set([...fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').matchAll(/import\('(\.\/[a-z-]+\.js\?v=[0-9]+)'\)/g)].map(m => m[1]))];
+  async function boot({ seed = {}, mobile = true, tz = 'Africa/Lagos', hash = '', colorScheme = 'light', initScript = null, warm = true } = {}) {
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });   // a previous scenario may have gone offline
     if (initScriptId) { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScriptId }); initScriptId = null; }
     if (initScript) initScriptId = (await send('Page.addScriptToEvaluateOnNewDocument', { source: initScript })).result.identifier;
@@ -131,6 +136,7 @@ function check(name, cond, detail) {
     logs = [];
     await send('Page.navigate', { url: ORIGIN + '/index.html' + hash });
     await waitFor(`!!document.getElementById('auth-screen') && !document.getElementById('loading-screen')`, 20000);
+    if (warm) await ev(`Promise.all(${JSON.stringify(LAZY_MODULES)}.map(u => import(new URL(u, location.origin + '/').href))).then(() => true, () => false)`).catch(() => {});
     await sleep(300);
   }
   const user = (over = {}) => JSON.stringify({ uid: 'u-test', displayName: 'Test User', email: 'test@example.com', photoURL: null, metadata: { creationTime: '2026-01-05T10:00:00Z' }, ...over });

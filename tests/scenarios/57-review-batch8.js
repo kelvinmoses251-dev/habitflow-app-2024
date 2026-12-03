@@ -28,7 +28,7 @@ module.exports = (scenario, c) => {
   });
 
   scenario('review: Weekly review from search works before Stats has ever been opened, even on a slow connection', async () => {
-    await boot({ seed: seed(two()), mobile: false }); await rows();
+    await boot({ seed: seed(two()), mobile: false, warm: false }); await rows();
     await send('Network.emulateNetworkConditions', { offline: false, latency: 350, downloadThroughput: -1, uploadThroughput: -1 });
     await ev(`document.getElementById('palette-open').click()`);
     await waitFor(`!document.getElementById('palette').classList.contains('hidden') && document.activeElement === document.getElementById('palette-input')`, 8000);

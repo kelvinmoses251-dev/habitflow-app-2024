@@ -240,9 +240,11 @@ export function renderHeat(box, year, detailFor) {
     return to < 0 || to > past.length - 1 ? at : to;
   };
   let i = 0;
+  // The row labels are read off the first column, so they match whichever day the weeks start on
+  const rowName = n => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(year.weeks[0][n].day + 'T00:00:00Z').getUTCDay()];
   draw(box, `
     <div class="heat" style="--cell:${cell}px">
-      <div class="heat-days" aria-hidden="true"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+      <div class="heat-days" aria-hidden="true"><span>${rowName(0)}</span><span></span><span>${rowName(2)}</span><span></span><span>${rowName(4)}</span><span></span><span></span></div>
       <div class="chart-plot heat-scroll" tabindex="0" role="group" aria-label="The last year, a square a day. ${esc(rest)} Use the arrow keys to read each day.">
         <div class="heat-inner">
           <div class="heat-months" aria-hidden="true">${year.months.map(m => `<span style="grid-column:${m.col + 1}">${m.label}</span>`).join('')}</div>

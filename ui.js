@@ -222,10 +222,21 @@ export function watchDialogs(root = document) {
   const isOpen = m => !m.classList.contains('hidden');
   const focusables = m => [...m.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0);
   const dismiss = m => { const b = m.querySelector('[data-dismiss]'); if (b && isOpen(m)) b.click(); };
+  let lastOutside = null;
+  // Where focus last was outside any dialog: what had focus, or the control that was just pressed (not every
+  // browser focuses a button when it is clicked)
+  const outside = el => { if (el instanceof Element && el !== document.body && !el.closest('.modal')) lastOutside = el; };
+  document.addEventListener('focusin', e => outside(e.target));
+  document.addEventListener('click', e => outside(e.target instanceof Element ? e.target.closest('button, a[href], [tabindex]') : null), true);
+  document.addEventListener('keydown', () => outside(document.activeElement), true);
+  document.addEventListener('focusout', e => { if (!e.relatedTarget && e.target === lastOutside) lastOutside = null; });   // focus left for nowhere
 
   function opened(m) {
     if (stack.some(e => e.modal === m)) return;
-    stack.push({ modal: m, returnTo: document.activeElement });
+    // A dialog that focuses its own field as it opens (the command palette) has already taken focus by now:
+    // what opened it is then the last thing that had focus outside any dialog.
+    const active = document.activeElement;
+    stack.push({ modal: m, returnTo: m.contains(active) ? lastOutside : active });
     document.documentElement.classList.add('dialog-open');
     // The code that opened the dialog may focus a field itself straight afterwards: only step in if it did not.
     requestAnimationFrame(() => {
@@ -300,7 +311,7 @@ export function watchDialogs(root = document) {
     const { m, dlg, dy } = drag;
     drag = null;
     if (dy > 80) { dismiss(m); return; }              // closed() clears the inline styles
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
     dlg.style.transition = still ? 'none' : 'transform .16s ease';
     dlg.style.transform = '';
   };

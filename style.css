@@ -148,6 +148,38 @@
   --seg-active: #34343B;
 }
 
+/* ── Accent choices (Profile, Appearance; personalise.js) ──
+   Each ramp has the same lightness, step for step, as the indigo one, so every pairing that is readable in indigo
+   is readable in all six, in both themes. tests/personalise.test.js works the ratios out from these lines. */
+[data-accent="indigo"] { --a-50: #F4F3FB; --a-100: #EDEBF8; --a-200: #CBC6EC; --a-300: #AFA7F6; --a-400: #8173EE; --a-500: #6657DB; --a-600: #4A3AB8; --a-700: #3E2F9E; --a-800: #322A78; --a-900: #24213D; }
+[data-accent="blue"] { --a-50: #EFF4FB; --a-100: #E5EDF8; --a-200: #B4CCED; --a-300: #7FB3F6; --a-400: #2884ED; --a-500: #036ACD; --a-600: #024F9B; --a-700: #044282; --a-800: #02356C; --a-900: #12253D; }
+[data-accent="teal"] { --a-50: #EDF5F5; --a-100: #E2EFEF; --a-200: #AAD2D1; --a-300: #60BFBE; --a-400: #169393; --a-500: #067878; --a-600: #035959; --a-700: #084B4B; --a-800: #033D3D; --a-900: #032929; }
+[data-accent="green"] { --a-50: #F0F5F1; --a-100: #E6EFE7; --a-200: #B5D1BB; --a-300: #81BE91; --a-400: #259753; --a-500: #007C3D; --a-600: #065C2D; --a-700: #014E24; --a-800: #043F1D; --a-900: #132919; }
+[data-accent="copper"] { --a-50: #FAF2EF; --a-100: #F6EAE4; --a-200: #E7C3B1; --a-300: #E89F7A; --a-400: #D3641B; --a-500: #B04E03; --a-600: #853A03; --a-700: #702F01; --a-800: #5C2602; --a-900: #381E10; }
+[data-accent="rose"] { --a-50: #FBF2F3; --a-100: #F8E9EC; --a-200: #EABFC8; --a-300: #EE97AB; --a-400: #DB567D; --a-500: #C33164; --a-600: #9F0549; --a-700: #86053D; --a-800: #691232; --a-900: #3A1B23; }
+
+/* ── High contrast (Profile, Accessibility; access.js) ──
+   On when chosen, or when the device asks for more contrast and nothing here says otherwise. Every text colour is at
+   least 7:1 on every surface, for all six accents; borders are at least 3:1 and the edges of fields and buttons
+   4.5:1. tests/access.test.js works the ratios out from these lines. The body carries the theme, so both blocks name
+   it, and the dark block answers everything the light one sets. */
+html[data-contrast="more"], html[data-contrast="more"] body {
+  --bg: var(--n-50); --surface: var(--n-0); --surface-2: var(--n-100); --surface-3: var(--n-0);
+  --border: var(--n-500); --border-strong: var(--n-900);
+  --text: #000000; --text-2: var(--n-800); --muted: var(--n-700);
+  --primary: var(--a-700); --primary-hover: var(--a-800); --primary-ink: var(--a-800); --primary-soft: var(--a-100); --primary-line: var(--a-600); --on-primary: var(--n-0);
+  --success: #0B5132; --success-soft: #E5F3EB; --warning: #5E3D00; --warning-soft: #FFF6DF; --warning-line: #5E3D00; --danger: #8A1C12; --danger-soft: #FCEBE9; --streak: #7A3604;
+  --row-hover: var(--n-100); --seg-active: var(--n-0); --ink-muted: #C4C1D8;
+}
+html[data-contrast="more"][data-theme="dark"], html[data-contrast="more"] body[data-theme="dark"] {
+  --bg: #000000; --surface: var(--n-950); --surface-2: var(--n-900); --surface-3: var(--n-850);
+  --border: var(--n-400); --border-strong: var(--n-200);
+  --text: #FFFFFF; --text-2: var(--n-200); --muted: var(--n-300);
+  --primary: var(--a-300); --primary-hover: var(--a-200); --primary-ink: var(--a-200); --primary-soft: var(--a-900); --primary-line: var(--a-400); --on-primary: var(--n-950);
+  --success: #8EE6BB; --success-soft: #14271E; --warning: #F4D27C; --warning-soft: #2A2210; --warning-line: #F4D27C; --danger: #FFB3AB; --danger-soft: #2D1715; --streak: #FFC38A;
+  --row-hover: var(--n-850); --seg-active: var(--n-750); --ink-muted: #C4C1D8;
+}
+
 /* ── Base ───────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -986,8 +1018,8 @@ html.dialog-open { overflow: hidden; }
 .milestone-modal .dialog-actions > button { flex: 1; }
 @keyframes momentIn { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .milestone-modal:not(.hidden) .mr-draw { stroke-dashoffset: 100; animation: drawStroke .8s cubic-bezier(.4,0,.2,1) .1s both; }
-  .milestone-modal:not(.hidden) .milestone-num { animation: rise .5s cubic-bezier(.22,1,.36,1) .2s both; }
+  html:not([data-motion="reduce"]) .milestone-modal:not(.hidden) .mr-draw { stroke-dashoffset: 100; animation: drawStroke .8s cubic-bezier(.4,0,.2,1) .1s both; }
+  html:not([data-motion="reduce"]) .milestone-modal:not(.hidden) .milestone-num { animation: rise .5s cubic-bezier(.22,1,.36,1) .2s both; }
 }
 
 /* The day's recap */
@@ -1114,13 +1146,13 @@ html.dialog-open { overflow: hidden; }
 .tick-fx .fx-ring { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100; transform-origin: 18px 18px; transform: rotate(-90deg); }
 .tick-fx .fx-mark { fill: none; stroke: var(--on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; }
 @media (prefers-reduced-motion: no-preference) {
-  .habit-item.completing { animation: fxSettle .5s ease-out both; animation-delay: calc(var(--fx-skip, 0ms) + 300ms); }
-  .habit-item.completing .tick-fx { display: block; }
-  .habit-item.completing .habit-check:checked { background-image: none; }
-  .habit-item.completing .habit-step > .icon { opacity: 0; }
-  .habit-item.completing .fx-fill { animation: fxFill .22s cubic-bezier(.2,.8,.3,1) both; animation-delay: var(--fx-skip, 0ms); }
-  .habit-item.completing .fx-ring { animation: fxRing .42s ease-out both; animation-delay: var(--fx-skip, 0ms); }
-  .habit-item.completing .fx-mark { animation: fxMark .3s cubic-bezier(.4,0,.2,1) both; animation-delay: calc(var(--fx-skip, 0ms) + 160ms); }
+  html:not([data-motion="reduce"]) .habit-item.completing { animation: fxSettle .5s ease-out both; animation-delay: calc(var(--fx-skip, 0ms) + 300ms); }
+  html:not([data-motion="reduce"]) .habit-item.completing .tick-fx { display: block; }
+  html:not([data-motion="reduce"]) .habit-item.completing .habit-check:checked { background-image: none; }
+  html:not([data-motion="reduce"]) .habit-item.completing .habit-step > .icon { opacity: 0; }
+  html:not([data-motion="reduce"]) .habit-item.completing .fx-fill { animation: fxFill .22s cubic-bezier(.2,.8,.3,1) both; animation-delay: var(--fx-skip, 0ms); }
+  html:not([data-motion="reduce"]) .habit-item.completing .fx-ring { animation: fxRing .42s ease-out both; animation-delay: var(--fx-skip, 0ms); }
+  html:not([data-motion="reduce"]) .habit-item.completing .fx-mark { animation: fxMark .3s cubic-bezier(.4,0,.2,1) both; animation-delay: calc(var(--fx-skip, 0ms) + 160ms); }
 }
 .habit-label { position: relative; display: flex; align-items: center; gap: var(--sp-3); flex: 1; min-width: 0; }
 .habit-check {
@@ -2030,3 +2062,96 @@ button.profile-ava-wrap { display: block; padding: 0; border: 0; border-radius: 
 .btn-secondary.privacy-danger { color: var(--danger); }
 .privacy-policy { font-size: var(--fs-sm); }
 .privacy-policy a { color: var(--primary-ink); display: inline-flex; align-items: center; min-height: 44px; }
+
+   BATCH 9, TRACK B: look, region, access (items 83, 87, 88)
+═══════════════════════════════════════════════════════ */
+
+/* ── Settings groups added by this track ── */
+.settings-group { display: flex; flex-direction: column; border-top: 1px solid var(--border); padding-top: var(--sp-4); margin-top: var(--sp-2); }
+.settings-group-title { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.settings-group .setting-row:last-child { border-bottom: 0; }
+.settings-list > .setting-row:has(+ .settings-group) { border-bottom: 0; }
+
+/* ── Item 83: accent colour ── */
+/* The tokens that were written as indigo values follow the chosen ramp (the body carries the theme, so it is named too) */
+html[data-accent], html[data-accent] body {
+  --heat-1: var(--a-200); --heat-2: var(--a-300); --heat-3: var(--a-400); --heat-4: var(--a-600);
+  --ink-primary: var(--a-400); --ink-primary-ink: var(--a-300);
+}
+html[data-accent][data-theme="dark"], html[data-accent] body[data-theme="dark"] {
+  --heat-1: var(--a-800); --heat-2: var(--a-700); --heat-3: var(--a-500); --heat-4: var(--a-300);
+  --hero-bg: color-mix(in srgb, var(--a-900) 70%, var(--n-950)); --hero-line: var(--a-800);
+}
+.accent-swatches { flex: 1 1 264px; max-width: 320px; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); justify-items: center; }
+.accent-swatch { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.accent-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+/* Each swatch carries its own data-accent, so --a-* inside it is that accent's ramp whatever the page is using */
+.accent-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); background: var(--a-600); color: var(--n-0); }
+[data-theme="dark"] .accent-dot { background: var(--a-500); }
+.accent-dot .icon { width: 16px; height: 16px; stroke-width: 2.5; opacity: 0; }
+.accent-swatch input:checked + .accent-dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.accent-swatch input:checked + .accent-dot .icon { opacity: 1; }
+.accent-swatch input:focus-visible + .accent-dot { outline: 2px solid var(--primary-ink); outline-offset: 5px; }
+
+/* ── Item 83: density and text size (the choices are drawn as chips) ── */
+.look-chips { flex: 1 1 210px; max-width: 320px; display: grid; gap: var(--sp-2); }
+.look-chips-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-chips-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.look-chips-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.look-chips .day-chip { padding: 0 var(--sp-1); text-align: center; line-height: var(--lh-tight); }
+@media (max-width: 420px) { .look-chips-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Compact: the larger gaps and paddings come in a step, and rows lose their air. Nothing that is tapped gets
+   smaller: the 44px rules for phones and touch screens are untouched. */
+html[data-density="compact"] { --sp-4: .75rem; --sp-5: 1rem; --sp-6: 1.25rem; --sp-8: 1.5rem; --sp-10: 2rem; --sp-12: 2.5rem; }
+html[data-density="compact"] .habit-item { padding-top: 5px; padding-bottom: 5px; }
+html[data-density="compact"] .setting-row { padding-top: 4px; padding-bottom: 4px; min-height: 44px; }
+
+/* Text size: every size in the app is in rem, so the root size scales all of it */
+html[data-text="small"] { --text-root: 93.75%; }
+html[data-text="large"] { --text-root: 112.5%; }
+html[data-text="larger"] { --text-root: 125%; }
+html[data-text] { font-size: var(--text-root); }
+
+/* ── Item 88: high contrast (the colours are with the tokens at the top) ── */
+/* Edges that were 1px are 2px, and the focus ring is 3px */
+html[data-contrast="more"] :focus-visible { outline-width: 3px; }
+html[data-contrast="more"] :where(.card, .dialog, .btn-secondary, .btn-ghost, .day-chip, .chip, input, select, textarea, .select-btn, .toast, .seg, .stat-card, .recap-stats, .accent-dot) { border-width: 2px; }
+html[data-contrast="more"] .day-chip:has(input:focus-visible), html[data-contrast="more"] .toggle input:focus-visible + .toggle-track, html[data-contrast="more"] .accent-swatch input:focus-visible + .accent-dot, html[data-contrast="more"] .pick-opt input:focus-visible + .pick-face { outline-width: 3px; }
+/* A switch shows its edge when it is off, and its two states differ by more than a tint */
+html[data-contrast="more"] .toggle-track { background: var(--surface); border: 2px solid var(--text); }
+html[data-contrast="more"] .toggle-track::before { left: 1px; top: 1px; background: var(--text); box-shadow: none; }
+html[data-contrast="more"] .toggle input:checked + .toggle-track { background: var(--primary); }
+html[data-contrast="more"] .toggle input:checked + .toggle-track::before { background: var(--on-primary); }
+/* Text that is a link looks like one without relying on its colour */
+html[data-contrast="more"] .btn-link, html[data-contrast="more"] p a { text-decoration: underline; text-underline-offset: 2px; }
+/* In dark the accent fill is light, so the tick drawn into a ticked box is dark */
+html[data-contrast="more"][data-theme="dark"] .habit-check:checked, html[data-contrast="more"][data-theme="dark"] .pick-check:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+html[data-contrast="more"][data-theme="dark"] .accent-dot { color: var(--n-950); background: var(--a-300); }
+/* The logo keeps its white tick, so its tile stays the deeper accent */
+html[data-contrast="more"][data-theme="dark"] .logo-mark { color: var(--a-500); }
+
+/* ── Item 88: the reduce-motion switch (data-motion="reduce" on <html>) ──
+   It does what the system setting does: the same rules as each "prefers-reduced-motion: reduce" block above, and
+   the two "no-preference" blocks are held back with html:not([data-motion="reduce"]). tests/access.test.js checks
+   that every one of those rules has its twin here. */
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+html[data-motion="reduce"] .select-chev { transition: none; }
+html[data-motion="reduce"] .modal:not(.hidden) .dialog { animation: none; }
+html[data-motion="reduce"] .feature-demo * { transition: none !important; }
+html[data-motion="reduce"] .summary-more, html[data-motion="reduce"] .bar-chev { transition: none; }
+html[data-motion="reduce"] .habit-item .habit-actions { transition: none; }
+html[data-motion="reduce"] .toast { animation: none; transition: none; }
+html[data-motion="reduce"] .toast-bar { animation: none; display: none; }
+html[data-motion="reduce"] .page.page-in-fwd, html[data-motion="reduce"] .page.page-in-back { animation: none; }
+
+/* ── Item 88: Accessibility rows ── */
+.setting-hint { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--text-2); }
+
+/* ── Item 88: for keyboards and screen readers ── */
+/* The first Tab stop: out of sight until it has focus */
+.skip-link { position: absolute; top: var(--sp-2); left: var(--sp-2); z-index: 200; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); font-size: var(--fs-ui); font-weight: 600; text-decoration: underline; transform: translateY(-300%); }
+.skip-link:focus { transform: none; }
+/* The main area takes focus from that link; it is a place, not a control, so it shows no ring */
+main:focus { outline: none; }
+#ava-upload-trigger { cursor: pointer; }

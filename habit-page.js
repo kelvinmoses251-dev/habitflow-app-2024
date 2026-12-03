@@ -3,19 +3,22 @@
 // It only draws. app.js hands over what habit-history.js worked out; nothing here reads habits, saves anything or
 // decides a rule. Every piece of text that came from a person goes through esc().
 
+import * as region from './region.js?v=1';
+
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const icon = (name, cls = '') => `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const at = day => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
-const longDay = day => at(day).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' }) + ' ' + at(day).getUTCDate() + ' ' + at(day).toLocaleDateString('en', { month: 'long', timeZone: 'UTC' });
+const longDay = day => region.fmtDate(day, { weekday: 'long', month: 'long' });      // "Wednesday 25 November", in the chosen date format
 
 // What each kind of day is called, for screen readers and the legend
 export const STATE_WORDS = { done: 'done', shield: 'covered by a streak shield', open: 'not done yet', missed: 'missed', paused: 'paused', rest: 'nothing due', before: 'before this habit began', future: '' };
-const WEEKDAYS = [['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday']];
 
 // ── The month calendar ─────────────────────────────────────
 // grid: habitHistory.monthGrid(...). A real table, so screen readers can walk it by row and column; each day's
 // cell says in words what happened. Done days next to each other are joined into one band (run-start/mid/end).
 export function renderCalendar(el, grid) {
+  // The column heads are read off the first week, so they always match the order the grid was built in
+  const heads = grid.weeks[0].map(c => region.weekdayName(at(c.day).getUTCDay()));
   const say = c => `${longDay(c.day)}${STATE_WORDS[c.state] ? ': ' + STATE_WORDS[c.state] : ''}${c.late ? ', filled in late' : ''}${c.today ? ' (today)' : ''}`;
   const td = c => (!c.inMonth ? '<td class="cal-out" aria-hidden="true"></td>'      // a blank cell: no day, and no band either
     : `<td class="cal-day is-${c.state}${c.run ? ' run-' + c.run : ''}${c.today ? ' is-today' : ''}${c.late ? ' is-late' : ''}" data-day="${c.day}" aria-label="${esc(say(c))}"><span class="cal-num" aria-hidden="true">${Number(c.day.slice(8))}</span></td>`);
@@ -26,7 +29,7 @@ export function renderCalendar(el, grid) {
       <button type="button" class="btn-icon cal-nav" data-cal="${grid.next || ''}" ${grid.next ? '' : 'disabled'} aria-label="Next month">${icon('chevron-right')}</button>
     </div>
     <table class="cal" aria-labelledby="cal-label">
-      <thead><tr>${WEEKDAYS.map(([a, full]) => `<th scope="col"><abbr title="${full}">${a[0]}</abbr><span class="sr-only">${full}</span></th>`).join('')}</tr></thead>
+      <thead><tr>${heads.map(full => `<th scope="col"><abbr title="${full}">${full[0]}</abbr><span class="sr-only">${full}</span></th>`).join('')}</tr></thead>
       <tbody>${grid.weeks.map(w => `<tr>${w.map(td).join('')}</tr>`).join('')}</tbody>
     </table>
     <p class="cal-sum" id="cal-sum">${grid.owed ? `${grid.doneOwed} of ${grid.owed} days done this month` : grid.done ? `Done on ${grid.done} ${grid.done === 1 ? 'day' : 'days'} this month` : 'Nothing was due this month'}</p>
@@ -86,7 +89,7 @@ export function renderYear(el, year, keepScroll = false) {
 // ── Notes: a timeline by month ─────────────────────────────
 // items: habitHistory.searchNotes(...). total: how many notes there are before searching. The delete button keeps
 // the class and data attribute the app's handler already listens for.
-const noteWhen = iso => { const d = new Date(iso); return d.toLocaleDateString('en', { weekday: 'short' }) + ' ' + d.getDate() + ' ' + d.toLocaleDateString('en', { month: 'short' }) + ', ' + d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }).toLowerCase(); };
+const noteWhen = iso => { const d = new Date(iso); return region.fmtDate(d, { weekday: 'short' }) + ', ' + region.fmtTime(d); };      // "Wed 25 Nov, 7:05 pm"
 const monthOf = iso => { const d = new Date(iso); return d.toLocaleDateString('en', { month: 'long' }) + ' ' + d.getFullYear(); };
 export function renderNotes(el, items, { total, query }) {
   if (!total) { el.innerHTML = '<p class="journal-empty">No notes yet.</p>'; return; }

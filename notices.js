@@ -30,10 +30,11 @@ export function saveNotices(store, uid, list) {
 
 // When it happened, briefly: "Today, 14:05", "Yesterday, 08:30", "12 Nov".
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export function noticeWhen(at, now = Date.now()) {
+// fmt (optional) says how to write a time and a date: the app passes the regional settings (region.js).
+export function noticeWhen(at, now = Date.now(), fmt = null) {
   const d = new Date(at), n = new Date(now);
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const time = fmt ? fmt.time(d) : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const gap = Math.round((day(n) - day(d)) / 86400000);
-  return gap <= 0 ? `Today, ${time}` : gap === 1 ? `Yesterday, ${time}` : `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear()}`;
+  return gap <= 0 ? `Today, ${time}` : gap === 1 ? `Yesterday, ${time}` : fmt ? fmt.date(d, d.getFullYear() !== n.getFullYear()) : `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear()}`;
 }

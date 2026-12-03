@@ -8,7 +8,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const isVisible = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 const pick = (...sels) => { for (const s of sels) { const el = $(s); if (isVisible(el)) return el; } return null; };
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';   // the device, or the switch on Profile
 
 // Each step: a target (function returning the element, or none for a centred message), a title and text.
 // `title` / `text` may be functions so a step can describe the screen the person is actually looking at.

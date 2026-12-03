@@ -30,6 +30,13 @@
       if (dark) document.documentElement.setAttribute('data-theme', 'dark');
       // Someone who has used the app before most likely lands in it: draw the app's shape while it loads, not the landing page's
       if (localStorage.getItem('habitly_returning')) document.documentElement.setAttribute('data-returning', '1');
+      // How this device likes the app to look (personalise.js): only known values, and a default sets nothing
+      var look = { accent: ['blue', 'teal', 'green', 'copper', 'rose'], density: ['compact'], text: ['small', 'large', 'larger'] };
+      for (var k in look) { var v = localStorage.getItem('habitly_' + k); if (look[k].indexOf(v) >= 0) document.documentElement.setAttribute('data-' + k, v); }
+      // Accessibility (access.js): high contrast when chosen, or when the device asks and nothing here says otherwise; the reduce-motion switch
+      var hc = localStorage.getItem('habitly_contrast');
+      if (hc === 'more' || (hc !== 'off' && window.matchMedia && matchMedia('(prefers-contrast: more)').matches)) document.documentElement.setAttribute('data-contrast', 'more');
+      if (localStorage.getItem('habitly_motion') === 'reduce') document.documentElement.setAttribute('data-motion', 'reduce');
     } catch (e) {} })();
   </script>
 
@@ -64,6 +71,9 @@
   <link rel="modulepreload" href="sounds.js?v=1" />
   <link rel="modulepreload" href="profile-summary.js?v=1" />
   <link rel="modulepreload" href="settings.js?v=1" />
+  <link rel="modulepreload" href="personalise.js?v=1" />
+  <link rel="modulepreload" href="region.js?v=1" />
+  <link rel="modulepreload" href="access.js?v=1" />
 
   <!-- jsPDF (+AutoTable) and Cropper.js are loaded on demand by app.js (ensureLib). The charts are the app's own. -->
 
@@ -887,6 +897,33 @@
               <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="setting-text"><span class="setting-label">Dark mode</span><span class="setting-desc">Follows your device until you choose here.</span></span></div>
               <label class="toggle"><input type="checkbox" id="dark-mode-toggle" aria-label="Dark mode"><span class="toggle-track"></span></label>
             </div>
+            <div class="setting-row setting-row-wrap" id="accent-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-drop"/></svg><span class="setting-text"><span class="setting-label" id="accent-label">Accent colour</span><span class="setting-desc">The colour of buttons, ticks and highlights</span></span></div>
+              <div class="accent-swatches" role="radiogroup" aria-labelledby="accent-label">
+                <label class="accent-swatch" data-accent="indigo"><input type="radio" name="accent" value="indigo" checked><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Indigo</span></label>
+                <label class="accent-swatch" data-accent="blue"><input type="radio" name="accent" value="blue"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Blue</span></label>
+                <label class="accent-swatch" data-accent="teal"><input type="radio" name="accent" value="teal"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Teal</span></label>
+                <label class="accent-swatch" data-accent="green"><input type="radio" name="accent" value="green"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Green</span></label>
+                <label class="accent-swatch" data-accent="copper"><input type="radio" name="accent" value="copper"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Copper</span></label>
+                <label class="accent-swatch" data-accent="rose"><input type="radio" name="accent" value="rose"><span class="accent-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span class="sr-only">Rose</span></label>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap" id="density-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-list"/></svg><span class="setting-text"><span class="setting-label" id="density-label">Density</span><span class="setting-desc">Comfortable, or compact to fit more on screen</span></span></div>
+              <div class="look-chips look-chips-2" role="radiogroup" aria-labelledby="density-label">
+                <label class="day-chip"><input type="radio" name="density" value="comfortable" checked><span>Comfortable</span></label>
+                <label class="day-chip"><input type="radio" name="density" value="compact"><span>Compact</span></label>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap" id="text-size-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-edit"/></svg><span class="setting-text"><span class="setting-label" id="text-size-label">Text size</span><span class="setting-desc">Four sizes, applied everywhere</span></span></div>
+              <div class="look-chips look-chips-4" role="radiogroup" aria-labelledby="text-size-label">
+                <label class="day-chip"><input type="radio" name="text" value="small"><span>Small</span></label>
+                <label class="day-chip"><input type="radio" name="text" value="default" checked><span>Default</span></label>
+                <label class="day-chip"><input type="radio" name="text" value="large"><span>Large</span></label>
+                <label class="day-chip"><input type="radio" name="text" value="larger"><span>Largest</span></label>
+              </div>
+            </div>
           </section>
 
           <section class="settings-group" data-group="reminders" aria-labelledby="sg-reminders">
@@ -973,10 +1010,42 @@
 
           <section class="settings-group" data-group="region" aria-labelledby="sg-region">
             <h3 id="sg-region">Region</h3>
+            <div class="setting-row setting-row-wrap" id="week-start-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span class="setting-text"><span class="setting-label" id="week-start-label">Week starts on</span><span class="setting-desc">How calendars and weekday charts are laid out</span></span></div>
+              <div class="look-chips look-chips-3" role="radiogroup" aria-labelledby="week-start-label">
+                <label class="day-chip"><input type="radio" name="week-start" value="1" checked><span>Monday</span></label>
+                <label class="day-chip"><input type="radio" name="week-start" value="0"><span>Sunday</span></label>
+                <label class="day-chip"><input type="radio" name="week-start" value="6"><span>Saturday</span></label>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap" id="date-format-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-file"/></svg><span class="setting-text"><span class="setting-label" id="date-format-label">Date format</span><span class="setting-desc">The order of day, month and year</span></span></div>
+              <div class="look-chips look-chips-3" role="radiogroup" aria-labelledby="date-format-label">
+                <label class="day-chip"><input type="radio" name="date-format" value="dmy" checked><span data-date-example="dmy">3 Dec 2026</span></label>
+                <label class="day-chip"><input type="radio" name="date-format" value="mdy"><span data-date-example="mdy">Dec 3, 2026</span></label>
+                <label class="day-chip"><input type="radio" name="date-format" value="ymd"><span data-date-example="ymd">2026-12-03</span></label>
+              </div>
+            </div>
+            <div class="setting-row setting-row-wrap" id="time-format-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="setting-text"><span class="setting-label" id="time-format-label">Time format</span><span class="setting-desc">12 hour or 24 hour clock</span></span></div>
+              <div class="look-chips look-chips-2" role="radiogroup" aria-labelledby="time-format-label">
+                <label class="day-chip"><input type="radio" name="time-format" value="12" checked><span>12-hour</span></label>
+                <label class="day-chip"><input type="radio" name="time-format" value="24"><span>24-hour</span></label>
+              </div>
+            </div>
           </section>
 
           <section class="settings-group" data-group="accessibility" aria-labelledby="sg-accessibility">
             <h3 id="sg-accessibility">Accessibility</h3>
+            <div class="setting-row" id="contrast-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="setting-text"><span class="setting-label">High contrast</span><span class="setting-desc">Stronger text, borders and focus rings</span></span></div>
+              <label class="toggle"><input type="checkbox" id="contrast-toggle" aria-label="High contrast"><span class="toggle-track"></span></label>
+            </div>
+            <div class="setting-row setting-row-wrap" id="motion-row">
+              <div class="setting-left"><svg class="icon setting-icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="setting-text"><span class="setting-label">Reduce motion</span><span class="setting-desc">Turns off sliding and fading</span></span></div>
+              <label class="toggle"><input type="checkbox" id="motion-toggle" aria-label="Reduce motion" aria-describedby="motion-hint"><span class="toggle-track"></span></label>
+              <p class="setting-hint" id="motion-hint" hidden>Your device already asks for less motion, so this stays on.</p>
+            </div>
           </section>
 
           <section class="settings-group" data-group="data" aria-labelledby="sg-data">

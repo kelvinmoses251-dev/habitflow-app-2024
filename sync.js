@@ -6,6 +6,8 @@
 
 export const SLOW_MS = 5000;                                   // a write unanswered for this long is "waiting", not "saving"
 
+import * as region from './region.js?v=1';
+
 // "just now", "2 minutes ago", "3 hours ago", else the time of day or the date.
 export function agoWords(then, now = Date.now()) {
   if (!Number.isFinite(then)) return '';
@@ -16,7 +18,7 @@ export function agoWords(then, now = Date.now()) {
   if (s < 5400) return 'an hour ago';
   if (s < 86400) return `${Math.round(s / 3600)} hours ago`;
   const d = new Date(then);
-  return `on ${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
+  return `on ${region.fmtDate(d)}`;
 }
 
 const changes = n => `${n} ${n === 1 ? 'change' : 'changes'}`;

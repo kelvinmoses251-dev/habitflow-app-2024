@@ -4,6 +4,7 @@
 // Pure: worked out from the list of habits and a day. Unit tests: node --test tests/stats-export.test.js
 import * as rules from './habit-rules.js?v=7';
 import { periodRange, periodSummary, barSeries, records, habitRates, longDay } from './stats.js?v=1';
+import * as region from './region.js?v=1';
 
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const real = habits => (Array.isArray(habits) ? habits.filter(h => h && typeof h === 'object') : []);
@@ -11,9 +12,10 @@ const nameOf = h => String(h.name == null || h.name === '' ? 'Habit' : h.name);
 const DASH = '-';                                              // a plain hyphen: the PDF's built-in font has no en dash
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// A schedule in words: "Every day", "Mon, Wed, Fri", "3 times a week", "Once a month".
-export function scheduleWords(s) {
-  if (s.type === 'days') return [...s.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DAYS[d]).join(', ');
+// A schedule in words: "Every day", "Mon, Wed, Fri", "3 times a week", "Once a month". The days are listed from the
+// first day of the week (the regional setting, unless `weekStart` says otherwise).
+export function scheduleWords(s, weekStart = region.getRegion().weekStart) {
+  if (s.type === 'days') return [...s.days].sort((a, b) => region.dayOfWeek(a, weekStart) - region.dayOfWeek(b, weekStart)).map(d => DAYS[d]).join(', ');
   if (s.type === 'times') return s.times === 1 ? 'Once a week' : `${s.times} times a week`;
   return s.type === 'monthly' ? 'Once a month' : 'Every day';
 }
@@ -27,7 +29,8 @@ export function csvCell(value) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 // Every check-in as a row, oldest first. catLabel(key) names a category. Starts with a byte order mark and uses
-// CRLF line ends, which is what Excel expects of a UTF-8 CSV.
+// CRLF line ends, which is what Excel expects of a UTF-8 CSV. The file is the same whatever the regional settings
+// are (dates as YYYY-MM-DD, days listed from Monday), so it can be read back by a program.
 export function toCsv(habits, catLabel = k => k) {
   const rows = [];
   for (const h of real(habits)) {
@@ -36,7 +39,7 @@ export function toCsv(habits, catLabel = k => k) {
     for (const day of done) {
       const count = target ? rules.progressOn(h, day) || target.amount : '';
       const mood = h.moods && typeof h.moods === 'object' && Number.isInteger(h.moods[day]) && h.moods[day] >= 1 && h.moods[day] <= 5 ? h.moods[day] : '';
-      rows.push([day, nameOf(h), catLabel(h.category), scheduleWords(rules.scheduleOn(h, day)), target ? `${count}${target.unit ? ' ' + target.unit : ''}` : '', h.backfilled && h.backfilled[day] === true ? 'yes' : '', mood]);
+      rows.push([day, nameOf(h), catLabel(h.category), scheduleWords(rules.scheduleOn(h, day), 1), target ? `${count}${target.unit ? ' ' + target.unit : ''}` : '', h.backfilled && h.backfilled[day] === true ? 'yes' : '', mood]);
     }
   }
   rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1].localeCompare(b[1])));
@@ -68,7 +71,7 @@ export function reportModel(habits, today, opts = {}) {
   }
   notes.sort((a, b) => b.at - a.at);
   return {
-    title: 'Habit report', name: typeof opts.name === 'string' ? opts.name : '', made: `${longDay(today)} ${today.slice(0, 4)}`,
+    title: 'Habit report', name: typeof opts.name === 'string' ? opts.name : '', made: longDay(today, true),
     figures: [
       { label: 'Done of what was due, last 30 days', value: sum.rate === null ? DASH : sum.rate + '%' },
       { label: 'Check-ins, last 30 days', value: String(sum.checkins) },

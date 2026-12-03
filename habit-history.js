@@ -7,6 +7,7 @@
 // Days are local calendar days as "YYYY-MM-DD" keys, as in habit-rules.js, which decides what was due and done.
 // History is never re-judged: each past day is judged by the schedule that was in force on that day.
 import * as rules from './habit-rules.js?v=7';
+import * as region from './region.js?v=1';
 
 const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const pad2 = n => String(n).padStart(2, '0');
@@ -113,7 +114,8 @@ export function firstMonth(habit, today) {
 }
 
 // ── The month calendar ─────────────────────────────────────
-// Weeks run Monday to Sunday. Days of the neighbouring months fill the first and last week (inMonth: false).
+// Weeks start on the day chosen in the regional settings (Monday unless changed). Days of the neighbouring months
+// fill the first and last week (inMonth: false).
 // prev / next are the months the arrows lead to, or null where there is nothing to show (before the habit began,
 // or after this month).
 export function monthGrid(habit, month, today, frozen = []) {
@@ -122,7 +124,7 @@ export function monthGrid(habit, month, today, frozen = []) {
   let m = isMonth(month) ? month : thisMonth;
   if (m > thisMonth) m = thisMonth;
   if (m < first) m = first;
-  const start = `${m}-01`, lead = (rules.weekdayOf(start) + 6) % 7;          // Monday first
+  const start = `${m}-01`, lead = region.dayOfWeek(rules.weekdayOf(start));   // how far into its week the 1st falls
   const weeks = [];
   for (let day = rules.shiftDay(start, -lead); day.slice(0, 7) <= m; ) {
     const week = [];
@@ -143,8 +145,9 @@ export function monthGrid(habit, month, today, frozen = []) {
 }
 
 // ── Charts: twelve weeks, and the days of the week ─────────
+// Weeks are COUNTED Monday to Sunday whatever the regional settings say (as habit-rules.js counts weekly targets);
+// only the order things are drawn in follows the chosen first day.
 const mondayOf = day => rules.shiftDay(day, -((rules.weekdayOf(day) + 6) % 7));
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 // The last twelve weeks, oldest first. For a day-by-day habit, `due` is the days it was owed that week (up to
 // today) and `done` how many of those were done. For a habit counted by the week ("3 times a week"), `due` is its
@@ -165,30 +168,31 @@ export function weeklyRates(habit, today) {
   return out;
 }
 
-// The days of the week over the last twelve weeks (84 days), Monday first. For a day-by-day habit, each has the
-// days it was owed and done, and a rate; `best` marks the highest rate among days owed at least three times (the
-// earliest wins a tie). For other habits there is no "owed": `done` counts completions and `best` is the busiest day.
+// The days of the week over the last twelve weeks (84 days), in the order of the chosen first day. For a
+// day-by-day habit, each has the days it was owed and done, and a rate; `best` marks the highest rate among days
+// owed at least three times (in a tie the day nearest Monday wins, so the answer does not depend on the order). For other habits there is no "owed": `done` counts completions and `best` is the busiest day.
 export function weekdayRates(habit, today) {
   const h = asHabit(habit), done = doneSet(h);
-  const out = DAY_NAMES.map((label, i) => ({ weekday: i + 1, label, due: 0, done: 0, rate: null, best: false }));
+  const out = region.weekOrder().map(wd => ({ weekday: wd || 7, label: region.weekdayName(wd), due: 0, done: 0, rate: null, best: false }));   // weekday: 1 Monday … 7 Sunday
   const daily = rules.baseFreq(h) === 'daily';
   for (let n = 0; n < 84; n++) {
-    const day = rules.shiftDay(today, -n), slot = out[(rules.weekdayOf(day) + 6) % 7];
+    const day = rules.shiftDay(today, -n), slot = out[region.dayOfWeek(rules.weekdayOf(day))];
     if (daily) { if (owedOn(h, day)) { slot.due++; if (done.has(day)) slot.done++; } }
     else if (done.has(day)) slot.done++;
   }
   out.forEach(s => { s.rate = daily && s.due ? Math.round((s.done / s.due) * 100) : null; });
   const score = s => (daily ? (s.due >= 3 ? s.done / s.due : -1) : (s.done > 0 ? s.done : -1));
-  const top = out.reduce((best, s) => (score(s) > score(best) ? s : best), out[0]);
+  const mondayFirst = [...out].sort((a, b) => a.weekday - b.weekday);
+  const top = mondayFirst.reduce((best, s) => (score(s) > score(best) ? s : best), mondayFirst[0]);
   if (score(top) > 0) top.best = true;
   return out;
 }
 
 // ── The last year, day by day ──────────────────────────────
-// 53 columns of seven days (Monday to Sunday), ending with this week. `months` says where each month's label goes.
+// 53 columns of seven days (each starting on the chosen first day of the week), ending with this week. `months` says where each month's label goes.
 export function yearCells(habit, today, frozen = []) {
   const h = asHabit(habit), frozenSet = new Set(days(frozen));
-  const first = rules.shiftDay(mondayOf(today), -7 * 52), weeks = [], months = [];
+  const first = rules.shiftDay(today, -region.dayOfWeek(rules.weekdayOf(today)) - 7 * 52), weeks = [], months = [];
   let done = 0, due = 0, doneDue = 0, lastMonth = '';
   for (let w = 0; w < 53; w++) {
     const col = [];

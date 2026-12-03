@@ -11,8 +11,8 @@ import { devicesShown, seenWords } from './reminders.js?v=1';
 // ── On this device ─────────────────────────────────────────
 // Each group: the keys it covers (in local storage unless `session` says it lasts only until the tab closes).
 export const STORED = [
-  { id: 'look', title: 'How the app looks and sounds', what: 'Light or dark, colours and text size, sounds, vibration, and how lists and Stats were last arranged.',
-    keys: [/^theme$/, /^smartSort$/, /^habitly_(sound|sound_theme|haptics|summary|stats_period)$/] },
+  { id: 'look', title: 'How the app looks and sounds', what: 'Light or dark, accent colour, density and text size, high contrast and reduced motion, your week, date and time format, sounds, vibration, and how lists and Stats were last arranged.',
+    keys: [/^theme$/, /^smartSort$/, /^habitly_(sound|sound_theme|haptics|summary|stats_period|accent|density|text|contrast|motion|region)$/] },
   { id: 'choices', title: 'Your choices', what: 'Whether to ask before completing, to ask how it felt, to offer an evening recap, and whether usage data is shared.',
     keys: [/^habitly_(confirm|mood|recap|analytics)$/] },
   { id: 'reminders', title: 'Reminders on this device', what: 'Whether reminders are on here, when you were last asked about them, and a random name for this device in your list of devices.',

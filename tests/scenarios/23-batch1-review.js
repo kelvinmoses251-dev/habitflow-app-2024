@@ -60,6 +60,7 @@ module.exports = (scenario, c) => {
     check('row action buttons', (await box('.habit-item .btn-icon')) >= 44, await box('.habit-item .btn-icon'));
     check('the checkbox still draws at its normal size', await ev(`(() => { const s = getComputedStyle(document.querySelector('.habit-check')); return parseFloat(s.width) <= 26; })()`));
     await ev(`location.hash = '#profile'`); await sleep(500);
+    await ev(`document.getElementById('dark-mode-toggle').scrollIntoView({ block: 'center' })`); await sleep(200);   // settings now sit below the header and the summary
     check('settings switches', await hit('#dark-mode-toggle'));
     await ev(`import('./ui.js').then(m => { m.toast('Habit removed', 'info', 60000, { label: 'Undo', onClick() {} }); return 1; })`); await sleep(100);
     check('the toast action', (await ev(`document.querySelector('.toast-action').getBoundingClientRect().height`)) >= 44);

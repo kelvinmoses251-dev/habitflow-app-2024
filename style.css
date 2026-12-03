@@ -1891,3 +1891,91 @@ a.rate-row:hover { background: var(--row-hover); }
 
 /* A dialog button that is hidden stays hidden, whatever its button class says about display */
 .modal button[hidden] { display: none; }
+
+/* ═══════════════════════════════════════════════════════
+   Batch 9, track A: Profile's identity header and summary (81)
+═══════════════════════════════════════════════════════ */
+/* The header: picture, name, email, member since, level and rank */
+.profile-hero { align-items: flex-start; }
+button.profile-ava-wrap { display: block; padding: 0; border: 0; border-radius: 50%; background: none; font: inherit; color: inherit; }
+.profile-id { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.profile-id h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-2xl); line-height: var(--lh-tight); letter-spacing: -.01em; }
+.profile-since { font-size: var(--fs-sm); color: var(--muted); }
+.profile-since[hidden] { display: none; }
+.profile-rank { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-2); }
+.profile-level { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 32px; padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-ui); font-weight: 600; color: var(--primary-ink); background: var(--primary-soft); border: 1px solid var(--primary-line); border-radius: var(--r-full); cursor: pointer; transition: border-color var(--t-fast); }
+.profile-level:hover { border-color: var(--primary-ink); }
+.profile-level .icon { flex: none; width: 16px; height: 16px; }
+/* The summary: five numbers, then the way in to achievements */
+.profile-summary { display: flex; flex-direction: column; gap: var(--sp-4); }
+.profile-summary .card-title { margin: 0; }
+.ps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--sp-4) var(--sp-3); margin: 0; }
+.ps-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ps-tile dd { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; }
+.ps-label { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.ps-label .icon { flex: none; width: 14px; height: 14px; }
+.ps-value { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1.05; color: var(--text); }
+.ps-sub { font-size: var(--fs-xs); color: var(--muted); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.ps-more { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 44px; margin-bottom: calc(var(--sp-3) * -1); padding: var(--sp-1) 0; font: inherit; font-size: var(--fs-base); font-weight: 500; color: var(--text); text-align: left; background: none; border: 0; border-top: 1px solid var(--border); cursor: pointer; }
+.ps-more > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ps-more-label { flex: 1; min-width: 0; }
+.ps-more-val { font-size: var(--fs-ui); font-weight: 400; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ps-more:hover .ps-more-label, .ps-more:hover .ps-more-go { color: var(--primary-ink); }
+@media (pointer: coarse), (max-width: 640px) {
+  .profile-level { min-height: 44px; }
+}
+
+/* ═══════════════════════════════════════════════════════
+   Batch 9, track A: settings in sections, with search (82)
+   Each section is a .settings-group (an h3, then rows). Other tracks add rows to these sections.
+═══════════════════════════════════════════════════════ */
+.settings { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.settings-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-2); }
+.settings-title { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-2xl); line-height: var(--lh-tight); letter-spacing: -.01em; }
+.settings-find { position: relative; display: flex; align-items: center; flex: 1 1 220px; max-width: 320px; }
+.settings-find .icon { position: absolute; left: var(--sp-3); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.settings-find input { width: 100%; min-width: 0; min-height: 40px; padding: 0 var(--sp-3) 0 calc(var(--sp-3) * 2 + 16px); font: inherit; font-size: var(--fs-base); color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); }
+.settings-group { min-width: 0; padding: var(--sp-2) var(--sp-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--elev-1); }
+.settings-group { scroll-margin-top: calc(var(--topnav-h) + var(--sp-4)); }     /* search can jump to a section: clear of the top bar */
+.settings-group.is-empty { display: none; }
+.settings-group > h3 { padding: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.settings-group .setting-row { border-bottom: 0; border-top: 1px solid var(--border); }
+.setting-row.is-miss { display: none; }
+.setting-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.setting-desc { font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--muted); }
+.setting-row .setting-icon { flex: none; }
+.setting-row > .btn-link, .setting-row > .toggle { flex: none; }
+.setting-row > .btn-link { white-space: nowrap; text-decoration: none; }
+.settings-none { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-5); text-align: center; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); }
+.settings-none[hidden] { display: none; }
+.settings-none p { max-width: 100%; overflow-wrap: anywhere; }
+.settings-none q { color: var(--text); font-weight: 500; }
+.settings-none-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+@media (pointer: coarse), (max-width: 640px) {
+  .settings-find { flex-basis: 100%; max-width: none; }
+  .settings-find input { min-height: 44px; }
+  .setting-row > .btn-link { min-width: 44px; min-height: 44px; justify-content: center; }
+  .settings-group { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+}
+/* Keys are no use without a keyboard */
+@media (pointer: coarse) { #shortcuts-row { display: none; } }
+
+/* ═══════════════════════════════════════════════════════
+   Batch 9, track A: the help centre (90)
+═══════════════════════════════════════════════════════ */
+.help { display: flex; flex-direction: column; gap: var(--sp-3); }
+.help #help-search { width: 100%; min-height: 44px; padding: 0 var(--sp-3); font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); }
+.help-list { display: flex; flex-direction: column; }
+.help-guide { border-bottom: 1px solid var(--border); }
+.help-guide:last-child { border-bottom: 0; }
+.help-guide h3 { margin: 0; font-size: inherit; font-weight: inherit; }
+.help-q { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; min-height: 48px; padding: var(--sp-2) 0; font: inherit; font-size: var(--fs-base); font-weight: 500; line-height: var(--lh-snug); color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+.help-q:hover { color: var(--primary-ink); }
+.help-chev { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform var(--t-base); }
+.help-q[aria-expanded="true"] .help-chev { transform: rotate(180deg); }
+.help-a { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-6) var(--sp-4) 0; color: var(--text-2); line-height: var(--lh-body); }
+.help-a[hidden] { display: none; }
+#help-none[hidden] { display: none; }
+#help-none .btn-link { min-height: 44px; }
+.help-contact { padding-top: var(--sp-3); border-top: 1px solid var(--border); font-size: var(--fs-ui); color: var(--text-2); }
+.help-contact a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }

@@ -59,7 +59,8 @@ export const GUIDES = [
     body: [
       'Switch on Daily reminders in Profile and allow notifications when your browser asks. Habitly then sends a notification when habits are still open, and stays quiet once everything is done.',
       'A habit can have a reminder hour of its own. Open the habit form and look under Reminder.',
-      'You will never get more than one reminder in an hour. To stop them, switch Daily reminders off.',
+      'Under Reminders in Profile you can choose up to three times a day, pick quiet days with no reminders at all, and see every device that gets them. Any device can be removed from that list.',
+      'You will never get more than one reminder in an hour. Switching Daily reminders off stops them on the device you are using.',
     ] },
   { id: 'offline', title: 'Using Habitly offline, and sync', keywords: 'offline no connection internet sync saved saving waiting devices phone computer lost signal',
     body: [
@@ -75,7 +76,8 @@ export const GUIDES = [
   { id: 'export', title: 'Export your data', keywords: 'export download pdf csv spreadsheet excel report backup copy print',
     body: [
       'In Profile, under Your data, choose Export data. Pick PDF report to read or print, or Spreadsheet (CSV) for every check-in as a row.',
-      'Both are made on your device. Nothing is sent anywhere.',
+      'All your data downloads one file with everything stored for your account. Import habits brings habits in from a CSV file, after showing you what it found.',
+      'All of these are made or read on your device. Nothing is sent anywhere.',
     ] },
   { id: 'delete-account', title: 'Delete your account', keywords: 'delete account close erase remove everything leave cancel',
     body: [

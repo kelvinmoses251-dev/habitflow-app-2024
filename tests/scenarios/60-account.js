@@ -525,4 +525,18 @@ module.exports = (scenario, c) => {
     await ev(`window.name = ''`);
     noExceptions();
   });
+  scenario('review 9: the merged settings sections are single cards, and reminder times follow the chosen clock', async () => {
+    await boot({ seed: seed(PASSWORD, { profile: { xp: 300 }, extra: { habitly_reminders: 'off' } }) }); await toProfile(); await remindersReady(); await sleep(300);
+    const groups = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('#settings .settings-group:not(.is-empty)')].map(g => { const c = getComputedStyle(g), first = getComputedStyle(document.querySelector('#settings .settings-group[data-group="habits"]')); return { g: g.dataset.group, same: c.paddingTop === first.paddingTop && c.marginTop === first.marginTop && c.display === first.display && c.borderTopWidth === first.borderTopWidth, h3: g.querySelectorAll('h3').length }; }))`));
+    check('every section is laid out the same way, with one heading', groups.length >= 8 && groups.every(g => g.same && g.h3 === 1), JSON.stringify(groups.filter(g => !g.same || g.h3 !== 1)));
+    const label = () => ev(`document.querySelector('#remind-times select').options[7].textContent.trim()`);
+    check('reminder times start on the 12 hour clock', /am$/i.test(await label()), await label());
+    await ev(`(() => { const r = document.querySelector('input[name="time-format"][value="24"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(500);
+    check('choosing the 24 hour clock rewrites them at once', /^\d\d:00$/.test(await label()), await label());
+    for (const w of [320, 1280]) {
+      await size(w, 800); await sleep(300);
+      check(`${w}px: Profile with every section filled does not scroll sideways`, await ev(`document.documentElement.scrollWidth <= innerWidth`));
+    }
+    noExceptions();
+  });
 };

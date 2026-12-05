@@ -3051,7 +3051,7 @@ document.getElementById('settings-help')?.addEventListener('click', () => openHe
 async function openCommandPalette() {
   if (!currentUser || document.getElementById('app').classList.contains('hidden')) return;
   if (!paletteMods) {
-    try { paletteMods = await Promise.all([import('./palette-logic.js?v=1'), import('./palette.js?v=1')]); }
+    try { paletteMods = await Promise.all([import('./palette-logic.js?v=2'), import('./palette.js?v=1')]); }
     catch (_) { toast('Could not open search. Check your connection and try again.', 'error'); return; }
   }
   const [logic, ui] = paletteMods;
@@ -4132,6 +4132,7 @@ function useRegion(next) {
   renderHabits();
   if (location.hash === '#stats') renderStats();
   if (habitPageActive()) showHabitRoute(false);
+  if (remindersMod) drawReminderSettings();
 }
 drawRegionControls();
 document.querySelectorAll('input[name="week-start"], input[name="date-format"], input[name="time-format"]').forEach(input => input.addEventListener('change', () => {

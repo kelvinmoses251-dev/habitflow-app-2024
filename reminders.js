@@ -121,6 +121,7 @@ function drawTimes() {
       if (i > 0) select.add(new Option('Off', ''));
       for (let h = 0; h < 24; h++) select.add(new Option(ctx.hourLabel(h), String(h)));
     }
+    else [...select.options].forEach(o => { if (o.value !== '') o.textContent = ctx.hourLabel(+o.value); });   // the clock may have changed
     select.value = hours[i] === undefined ? '' : String(hours[i]);
   });
 }

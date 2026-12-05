@@ -90,7 +90,7 @@ self.addEventListener('install', (event) => {
 // ── Generations ───────────────────────────────────────────
 const GEN_PREFIX = 'habitly-gen-', META_CACHE = 'habitly-meta';
 // Loaded by app.js on demand, so index.html does not mention them; they belong to a generation all the same.
-const ON_DEMAND = ['/palette.js?v=1', '/palette-logic.js?v=1', '/templates.js?v=1', '/coach.js?v=2',
+const ON_DEMAND = ['/palette.js?v=1', '/palette-logic.js?v=2', '/templates.js?v=1', '/coach.js?v=2',
   '/stats.js?v=2', '/stats-page.js?v=2', '/stats-review.js?v=2', '/stats-export.js?v=2', '/habit-history.js?v=2', '/habit-page.js?v=2', '/help.js?v=1',
   '/account.js?v=1', '/data-import.js?v=1', '/data-io.js?v=1', '/reminders.js?v=1', '/privacy.js?v=1'];
 const LAZY = /^\/shot-[\w-]+\.(webp|png)$/;       // landing pictures: fetched when scrolled to, never in advance

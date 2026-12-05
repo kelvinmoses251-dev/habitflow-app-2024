@@ -126,3 +126,14 @@ test('seenWords: when a device last had the app open, in words', async () => {
   assert.equal(seenWords('', '2026-12-03'), '');
   assert.equal(seenWords('soon', '2026-12-03'), '');
 });
+
+test('removedElsewhere: a device that was registered and is no longer on the profile was taken off somewhere else', async () => {
+  const { removedElsewhere } = await load();
+  const me = { id: 'thispc000001', token: 'tok-A' };
+  assert.equal(removedElsewhere({ fcmToken: 'tok-B', devices: { phone0000001: { token: 'tok-B', label: 'x', seen: '' } } }, me), true, 'only another device is listed');
+  assert.equal(removedElsewhere({}, me), true, 'nothing is listed at all');
+  assert.equal(removedElsewhere({ devices: { thispc000001: { token: 'tok-old', label: 'x', seen: '' } } }, me), false, 'still listed by name, with an older token');
+  assert.equal(removedElsewhere({ devices: { other0000001: { token: 'tok-A', label: 'x', seen: '' } } }, me), false, 'listed under an older name, by its token');
+  assert.equal(removedElsewhere({ fcmToken: 'tok-A' }, me), false, 'a profile from before the list that holds this token');
+  assert.equal(removedElsewhere(null, me), true);
+});

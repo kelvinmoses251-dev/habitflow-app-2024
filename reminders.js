@@ -46,6 +46,14 @@ const entries = profile => Object.entries(profile && profile.devices && typeof p
   .filter(([id, d]) => /^[\w-]{1,40}$/.test(id) && d && typeof d === 'object' && typeof d.token === 'string' && d.token !== '');
 const newestFirst = list => list.sort(([, a], [, b]) => String(b.seen || '').localeCompare(String(a.seen || '')));
 
+// True when a device that the server once had on the list is no longer anywhere on the profile: it was taken off
+// from another device, and opening the app here must not quietly put it back.
+export function removedElsewhere(profile, { id, token }) {
+  const list = entries(profile);
+  if (list.some(([k, d]) => k === id || d.token === token)) return false;
+  return !(profile && typeof profile.fcmToken === 'string' && profile.fcmToken === token);
+}
+
 // The change to store when this device turns reminders on (or opens the app with them on). In a change, a device
 // set to null is one to delete. The returned object is merged into the profile.
 export function registerChange(profile, { id, token, label, today }) {

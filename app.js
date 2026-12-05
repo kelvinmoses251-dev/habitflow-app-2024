@@ -4388,7 +4388,7 @@ const VAPID_KEY = "BE5rwPAdz5SJaPh4ML2Mqb8L-Ecdqj6lBjxpmMEt8T8VCkhvx3IjJuJ2GV5pa
 // habit (maybeAskForReminders) or via the Settings toggle.
 async function initNotifications() {
   if (!messaging || typeof Notification === 'undefined') return;
-  if (Notification.permission === 'granted' && remindersWanted()) await requestNotificationPermission();
+  if (Notification.permission === 'granted' && remindersWanted()) await requestNotificationPermission(true);
   else { const t = document.getElementById('notif-toggle'); if (t) t.checked = false; }
 }
 
@@ -4396,7 +4396,11 @@ async function initNotifications() {
 // that had been switched off came straight back on the next visit.)
 const REMINDERS_KEY = 'habitly_reminders';
 function remindersWanted() { try { return localStorage.getItem(REMINDERS_KEY) !== 'off'; } catch (_) { return true; } }
-function setRemindersWanted(on) { try { localStorage.setItem(REMINDERS_KEY, on ? 'on' : 'off'); } catch (_) {} }
+function setRemindersWanted(on) { try { localStorage.setItem(REMINDERS_KEY, on ? 'on' : 'off'); if (!on) localStorage.removeItem(DEVICE_ON_KEY); } catch (_) {} }
+// Set once the server has this device on the list. A device with the mark that is later missing from the list was
+// removed from somewhere else, and stays removed until reminders are switched on here again.
+const DEVICE_ON_KEY = 'habitly_device_on';
+const deviceWasListed = () => { try { return localStorage.getItem(DEVICE_ON_KEY) === '1'; } catch (_) { return false; } };
 
 let devicePushToken = null;    // this browser's push token, once registered in this session
 let profilePushToken = null;   // the token saved on the profile (may belong to another device)
@@ -4497,7 +4501,8 @@ document.getElementById('notif-ask-yes')?.addEventListener('click', async () => 
   await requestNotificationPermission();
 });
 
-async function requestNotificationPermission() {
+// atStart: the silent refresh when the app opens with reminders already on (not a person switching them on)
+async function requestNotificationPermission(atStart = false) {
   if (!messaging) return;
   try {
     const perm = await Notification.requestPermission();
@@ -4513,12 +4518,20 @@ async function requestNotificationPermission() {
     // This device joins the list of devices that get reminders (reminders.js). The profile is read first when it has
     // not arrived yet, so a token saved by another device is kept as an entry of its own instead of being replaced.
     const uid = currentUser.uid, m = await loadReminders();
-    let known = profileReminders;
-    if (m && !userDocLoaded) { try { const snap = await getDoc(doc(db, 'users', uid)); known = snap.exists() ? snap.data() : {}; } catch (_) { /* offline: what we have */ } }
+    let known = profileReminders, sure = userDocLoaded;
+    if (m && !userDocLoaded) { try { const snap = await getDoc(doc(db, 'users', uid)); known = snap.exists() ? snap.data() : {}; sure = true; } catch (_) { /* offline: what we have */ } }
     if (!currentUser || currentUser.uid !== uid || devicePushToken !== token) return;       // signed out or switched off meanwhile
+    if (atStart && m && sure && deviceWasListed() && deviceId() && m.removedElsewhere(known, { id: deviceId(), token })) {
+      // Taken off the list from another device: reminders are off here until switched on again
+      setRemindersWanted(false); devicePushToken = null;
+      document.getElementById('notif-toggle').checked = false;
+      return;
+    }
     const change = m ? m.registerChange(known, { id: deviceId(m.newDeviceId), token, label: m.deviceLabel(navigator.userAgent), today: todayStr() }) : { fcmToken: token };
     // tz lets the reminder job work in the user's own day and send at their morning / evening
-    backgroundWrite(saveProfileChange({ ...change, email: currentUser.email, tz: userTimeZone() }), 'turn on reminders', true);
+    const saved = saveProfileChange({ ...change, email: currentUser.email, tz: userTimeZone() });
+    backgroundWrite(saved, 'turn on reminders', true);
+    if (m) saved.then(() => { try { if (remindersWanted()) localStorage.setItem(DEVICE_ON_KEY, '1'); } catch (_) {} }, () => {});
   } catch (err) {
     console.warn('Notification setup:', err.message);
   }

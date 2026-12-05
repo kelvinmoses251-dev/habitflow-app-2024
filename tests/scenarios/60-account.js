@@ -493,4 +493,36 @@ module.exports = (scenario, c) => {
     }
     noExceptions();
   });
+  scenario('review 9: a device removed from the list on another device stays removed', async () => {
+    const profile = { xp: 300, fcmToken: 'tok-B', devices: { phone0000001: { token: 'tok-B', label: 'Safari on iPhone', seen: day(1) } } };
+    // This computer registered before (it has its name and the mark that the server had it), and is no longer listed
+    await boot({ seed: seed(PASSWORD, { profile, extra: { habitly_device: 'thispc000001', habitly_device_on: '1' } }), initScript: push('granted') }); await toProfile(); await remindersReady(); await sleep(1500);
+    let p = await stored();
+    check('opening the app here does not put it back', Object.keys(p.devices).join() === 'phone0000001' && p.fcmToken === 'tok-B', JSON.stringify(p.devices));
+    check('reminders show as off on this device', (await ev(`document.getElementById('notif-toggle').checked`)) === false && (await ev(`localStorage.getItem('habitly_reminders')`)) === 'off');
+    await ev(`location.reload()`); await sleep(1500); await toProfile(); await remindersReady(); await sleep(1200);
+    check('nor does the next start', Object.keys((await stored()).devices).join() === 'phone0000001');
+    await ev(`(() => { const t = document.getElementById('notif-toggle'); t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await waitFor(`Object.keys((__mockDB.users['u-test'] || {}).devices || {}).length === 2`, 6000).catch(() => {});
+    p = await stored();
+    check('turning reminders on here again registers it, under the same name', !!p.devices.thispc000001 && p.devices.thispc000001.token === 'tok-A' && !!p.devices.phone0000001, JSON.stringify(p.devices));
+    noExceptions();
+  });
+
+  scenario('review 9: clearing this device also stops reminders reaching it', async () => {
+    // A stand-in for the browser's push subscription and service worker, which records what was done to it
+    const sw = `(() => { const reg = { pushManager: { getSubscription: async () => ({ unsubscribe: async () => { window.name += 'unsubscribed,'; return true; } }) }, unregister: async () => { window.name += 'unregistered,'; return true; } };
+      ServiceWorkerContainer.prototype.getRegistrations = async () => [reg]; })();`;
+    await boot({ seed: seed(PASSWORD, { habits: fullHabits(), profile: fullProfile(), extra: kept }), initScript: sw }); await openPrivacy();
+    await click('privacy-clear'); await sleep(300);
+    check('the question says reminders stop here too', /reminders/i.test(await part('device')), await part('device'));
+    await ev(`window.name = ''`);
+    await click('privacy-clear-yes');
+    await waitFor(`!!document.getElementById('auth-screen') && !document.getElementById('auth-screen').classList.contains('hidden') && !document.getElementById('loading-screen')`, 15000);
+    const did = await ev(`window.name`);
+    check('the push subscription is cancelled, so nothing can be shown here', /unsubscribed/.test(did), did);
+    check('and the background worker is removed', /unregistered/.test(did), did);
+    await ev(`window.name = ''`);
+    noExceptions();
+  });
 };

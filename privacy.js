@@ -16,7 +16,7 @@ export const STORED = [
   { id: 'choices', title: 'Your choices', what: 'Whether to ask before completing, to ask how it felt, to offer an evening recap, and whether usage data is shared.',
     keys: [/^habitly_(confirm|mood|recap|analytics)$/] },
   { id: 'reminders', title: 'Reminders on this device', what: 'Whether reminders are on here, when you were last asked about them, and a random name for this device in your list of devices.',
-    keys: [/^habitly_(reminders|notif_asked|device)$/] },
+    keys: [/^habitly_(reminders|notif_asked|device|device_on)$/] },
   { id: 'notices', title: 'Your notifications list', what: 'The reminders, milestones and shield messages shown under the bell.',
     keys: [/^habitly_notices_/] },
   { id: 'seen', title: 'What you have already been shown', what: 'So that a milestone, an achievement, a welcome back or a suggestion is not shown to you twice.',
@@ -138,7 +138,7 @@ function render() {
   // 3. This device
   const inv = deviceInventory({ local: keysOf(localStorage), session: keysOf(sessionStorage) });
   const clear = asking
-    ? [el('p', 'privacy-ask', 'This signs you out on this device and removes everything listed here from it. Your account, habits and notes are not deleted: sign in again and they are back. Changes not yet saved to your account would be lost.'),
+    ? [el('p', 'privacy-ask', 'This signs you out on this device, stops reminders reaching it, and removes everything listed here from it. Your account, habits and notes are not deleted: sign in again and they are back. Changes not yet saved to your account would be lost.'),
        button('privacy-clear-no', 'Keep'), button('privacy-clear-yes', 'Clear and sign out', 'btn-primary btn-danger')]
     : [button('privacy-clear', 'Clear this device')];
   body.appendChild(part('device', 'On this device', [
@@ -174,10 +174,18 @@ async function clearDevice() {
   if (busy) return;
   busy = true;
   try { await ctx.signOut(); } catch (_) { /* cleared all the same */ }
+  // Signing out takes this device off the list when the network allows. Cancelling the browser's own push
+  // subscription works offline too, and makes sure nothing naming a habit can be shown here afterwards.
+  try {
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      try { const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (_) { /* no subscription */ }
+      try { await reg.unregister(); } catch (_) { /* it is replaced on the next visit anyway */ }
+    }
+  } catch (_) { /* no service worker in this browser */ }
   try { localStorage.clear(); } catch (_) { /* storage blocked: nothing was kept */ }
   try { sessionStorage.clear(); } catch (_) { /* as above */ }
   try { for (const name of await caches.keys()) await caches.delete(name); } catch (_) { /* no caches here */ }
-  try { const fs = await import(FIRESTORE); await fs.terminate(ctx.db); await fs.clearIndexedDbPersistence(ctx.db); } catch (_) { /* another tab has it open: it goes when that tab closes */ }
+  try { const fs = await import(FIRESTORE); await fs.terminate(ctx.db); await fs.clearIndexedDbPersistence(ctx.db); } catch (_) { /* another tab has it open, so the offline copy of the data stays until this is done again with that tab closed */ }
   location.reload();
 }
 

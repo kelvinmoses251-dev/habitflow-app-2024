@@ -347,4 +347,22 @@ module.exports = (scenario, c) => {
     run('b8-tablet-stats' + tag, desk, async () => { await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await b8home(); await ev(`location.hash = '#stats'`); await settle(1500); });
     run('b8-tablet-dialog' + tag, desk, async () => { await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await b8home(); await ev(`document.getElementById('topnav-new').click()`); await settle(700); });
   }
+  // ── Batch 9: profile, settings and trust (also run against the code before the batch, for "before" pictures) ──
+  const b9profile = async () => { await ready(); await waitFor(`!!document.querySelector('#habits .habit-item')`); await ev(`location.hash = '#profile'`); await settle(1200); };
+  const b9to = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); })()`);
+  const b9click = id => ev(`(() => { const e = document.getElementById(${JSON.stringify(id)}); if (e) e.click(); })()`);
+  for (const [tag, dark] of [['', false], ['-dark', true]]) {
+    const seed = { ...signedIn(), habitly_confirm: null, mock_fb_db: db, ...(dark ? { theme: 'dark' } : {}) };
+    const phone = { seed, ...(dark ? { colorScheme: 'dark' } : {}) }, desk = { ...phone, mobile: false };
+    run('b9-phone-profile' + tag, phone, async () => { await b9profile(); });
+    run('b9-phone-settings' + tag, phone, async () => { await b9profile(); await b9to('#settings, #page-profile .card:nth-of-type(2)'); await settle(400); });
+    run('b9-phone-appearance' + tag, phone, async () => { await b9profile(); await b9to('#accent-row, #dark-mode-toggle'); await settle(400); });
+    run('b9-phone-reminders' + tag, phone, async () => { await b9profile(); await b9to('#remind-times, #notif-toggle'); await settle(400); });
+    run('b9-phone-search' + tag, phone, async () => { await b9profile(); await b9to('#settings'); await ev(`(() => { const i = document.querySelector('#settings input[type="search"]'); if (!i) return; i.value = 'remind'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await settle(500); });
+    run('b9-phone-privacy' + tag, phone, async () => { await b9profile(); await b9click('privacy-open'); await settle(1200); });
+    run('b9-phone-help' + tag, phone, async () => { await b9profile(); await b9click('open-help'); await settle(1200); });
+    run('b9-phone-account' + tag, phone, async () => { await b9profile(); await b9click('account-email-btn'); await settle(900); });
+    run('b9-phone-contrast' + tag, { ...phone, seed: { ...seed, habitly_contrast: 'more', habitly_accent: 'teal', habitly_text: 'large' } }, async () => { await ready(); await waitFor(`!!document.querySelector('#habits .habit-item')`); await settle(900); });
+    run('b9-desktop-profile' + tag, desk, async () => { await b9profile(); });
+  }
 };

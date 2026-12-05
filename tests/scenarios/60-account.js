@@ -465,4 +465,32 @@ module.exports = (scenario, c) => {
     await ev(`window.name = ''`);
     noExceptions();
   });
+  // ── Review of batch 9 ───────────────────────────────────
+  scenario('review 9: a delete dialog left open until the sign-in is old asks who you are before erasing anything', async () => {
+    const habits = { a: H('Read'), b: H('Run', { order: 2 }) };
+    await boot({ seed: seed(PASSWORD, { habits }) }); await toProfile();
+    await openAccount('delete-account-btn');
+    check('with a sign-in from a moment ago, no password is asked for', !(await visible('#account-current')));
+    await ev(`window.__mockAuthAgeMs = 3600000; 0`);                 // the dialog sat open: the sign-in is now old
+    await save(900);
+    let s = await state();
+    check('pressing Delete then erases nothing', s.h.length === 2 && s.u.length === 1 && s.user, JSON.stringify(s));
+    check('and the same dialog now asks for the password', (await visible('#account-modal')) && (await visible('#account-current')) && /confirm it is you/i.test(await text('#account-note')), await text('#account-note'));
+    await fill('account-current', 'right-pass'); await save(1400);
+    s = await state();
+    check('with it, the account is erased', s.h.length === 0 && s.u.length === 0 && !s.user, JSON.stringify(s));
+    noExceptions();
+  });
+
+  scenario('review 9: where the Google window cannot open, deleting says what to do instead and erases nothing', async () => {
+    for (const code of ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']) {
+      await boot({ seed: seed(GOOGLE), initScript: `window.__mockAuthAgeMs = 3600000; window.__mockPopupError = ${JSON.stringify(code)};` }); await toProfile();
+      await openAccount('delete-account-btn');
+      await save(800);
+      const said = await text('#account-note'), s = await state();
+      check(`${code}: nothing is erased`, s.h.length === 1 && s.u.length === 1 && s.user, JSON.stringify(s));
+      check(`${code}: it gives a way that works: sign out, sign in, delete straight away`, /sign out/i.test(said) && /sign back in/i.test(said) && /straight away/i.test(said) && /nothing was deleted/i.test(said), said);
+    }
+    noExceptions();
+  });
 };

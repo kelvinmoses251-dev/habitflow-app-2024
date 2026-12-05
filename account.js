@@ -39,6 +39,8 @@ const PROBLEMS = {
   'auth/popup-blocked':          [null, 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.'],
   'auth/user-mismatch':          [null, 'That is a different account. Choose the one you use for Habitly.'],
   'auth/requires-recent-login':  [null, 'For your security, sign out and sign back in, then try this straight away.'],
+  'auth/operation-not-supported-in-this-environment': [null, 'The Google window cannot open in this browser.'],
+  'auth/web-storage-unsupported': [null, 'The Google window cannot open in this browser.'],
   'auth/operation-not-allowed':  [null, 'That change is not available for this account.'],
 };
 export function accountProblem(err) {
@@ -47,7 +49,7 @@ export function accountProblem(err) {
 }
 
 // ── The dialog ────────────────────────────────────────────
-let ctx = null, mode = null, needs = 'nothing', wired = false, busy = false;
+let ctx = null, mode = null, needs = 'nothing', wired = false, busy = false, confirmedAt = 0;
 const FIELDS = { name: 'account-name', email: 'account-email', current: 'account-current', new: 'account-new' };
 const SHOWN = { name: ['name'], email: ['email', 'current'], password: ['current', 'new'], delete: [] };
 
@@ -63,6 +65,10 @@ function fail(err) {
   const { field, message } = accountProblem(err);
   const input = field && $(FIELDS[field]);
   if (input && !input.closest('[hidden]')) { ctx.setFieldError(input, message); input.focus(); note(''); }
+  // Where the Google window cannot open at all (an in-app browser, some installed apps) there is still a way that
+  // works: a fresh sign-in needs no second confirmation.
+  else if (mode === 'delete' && /popup-blocked|operation-not-supported|web-storage-unsupported/.test((err && err.code) || ''))
+    note('The Google window could not open here. Sign out, sign back in, then delete your account straight away. Nothing was deleted.');
   else note(mode === 'delete' && /popup|mismatch/.test((err && err.code) || '') ? message + ' Nothing was deleted.' : message);
   if (!PROBLEMS[(err && err.code) || '']) console.warn('Account change failed:', err && err.code);
 }
@@ -113,8 +119,29 @@ async function savePassword() {
   ctx.toast('Password changed', 'success');
 }
 
+// Ask who this is, in the dialog, by whichever way the account signs in
+function askIdentity() {
+  const ways = signInWays(ctx.user), button = $('account-save');
+  needs = ways.password ? 'password' : ways.google ? 'google' : 'signin';
+  if (needs === 'password') {
+    show(['current']);
+    note('Enter your password to confirm it is you. If you sign in with an emailed link and never chose a password, sign out, sign in with a new link, and delete straight away.');
+  } else if (needs === 'google') {
+    button.textContent = 'Confirm with Google and delete';
+    button.dataset.label = 'Confirm with Google and delete';
+    note('Google will ask you to confirm it is you. Nothing is deleted until it has.');
+  }
+}
+
 async function deleteAccount() {
   if (!navigator.onLine) { note('You are offline. Connect to the internet to delete your account.'); return; }
+  // The dialog may have sat open, or a first try may have failed: whether the sign-in is still fresh is asked again
+  // at the moment of the tap, so nothing is erased that the login itself would then refuse to follow.
+  if (needs === 'nothing' && Date.now() - confirmedAt > FRESH_MS && !(await signedInRecently(ctx.user))) {
+    askIdentity();
+    if (needs === 'password') { $('account-current').focus(); return; }
+    if (needs === 'google') return;
+  }
   // Who you are is confirmed first, and before anything is erased. The Google window must open straight from the tap.
   if (needs === 'password') {
     if (!$('account-current').value) { ctx.setFieldError($('account-current'), 'Enter your password to confirm it is you.'); $('account-current').focus(); return; }
@@ -125,6 +152,7 @@ async function deleteAccount() {
     note('For your security, sign out and sign back in, then delete your account straight away.');
     return;
   }
+  if (needs !== 'nothing') confirmedAt = Date.now();
   needs = 'nothing';
   $('account-save').dataset.label = 'Delete my account';       // the label it goes back to if erasing fails
   const done = await ctx.erase(ctx.user);
@@ -175,9 +203,9 @@ const TEXTS = {
 };
 export async function open(what, context) {
   if (!TITLES[what] || !context || !context.user) return;
-  ctx = context; mode = what; needs = 'nothing';
+  ctx = context; mode = what; needs = 'nothing'; confirmedAt = 0;
   wire();
-  const user = ctx.user, ways = signInWays(user), button = $('account-save');
+  const user = ctx.user, button = $('account-save');
   for (const id of Object.values(FIELDS)) $(id).value = '';
   $('account-name').value = user.displayName || '';
   $('account-name').maxLength = NAME_MAX;
@@ -191,16 +219,7 @@ export async function open(what, context) {
   button.textContent = what === 'delete' ? 'Delete my account' : what === 'email' ? 'Send confirmation' : 'Save';
   note('');
   show(SHOWN[what]);
-  if (what === 'delete' && !(await signedInRecently(user))) {
-    needs = ways.password ? 'password' : ways.google ? 'google' : 'signin';
-    if (needs === 'password') {
-      show(['current']);
-      note('Enter your password to confirm it is you. If you sign in with an emailed link and never chose a password, sign out, sign in with a new link, and delete straight away.');
-    } else if (needs === 'google') {
-      button.textContent = 'Confirm with Google and delete';
-      note('Google will ask you to confirm it is you. Nothing is deleted until it has.');
-    }
-  }
+  if (what === 'delete' && !(await signedInRecently(user))) askIdentity();
   $('account-modal').classList.remove('hidden');
   const first = SHOWN[what].length ? $(FIELDS[SHOWN[what][0]]) : needs === 'password' ? $('account-current') : $('account-cancel');
   requestAnimationFrame(() => { first.focus(); if (what === 'name') first.select(); });

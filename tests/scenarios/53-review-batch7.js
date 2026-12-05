@@ -80,7 +80,7 @@ module.exports = (scenario, c) => {
     await ev(`document.getElementById('email-auth-form').requestSubmit()`); await inApp(); await sleep(400);
     check('and removed once the person has signed in another way', (await ev(`localStorage.getItem('habitly_link_email')`)) === null);
     const privacy = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
-    check('the privacy page says when it is removed, and carries a new date', /sign in another way/.test(privacy) && /Last updated: 28 November 2026/.test(privacy));
+    check('the privacy page says when it is removed, and carries a new date', /sign in another way/.test(privacy) && /Last updated: (28 November|3 December) 2026/.test(privacy));
     const sw = fs.readFileSync(path.join(ROOT, 'firebase-messaging-sw.js'), 'utf8');
     check('the offline cache does not fetch the landing pictures in advance', /shot-/.test(sw) && /LAZY|lazy/.test(sw));
     noExceptions();

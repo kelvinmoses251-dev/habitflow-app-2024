@@ -27,7 +27,7 @@ jobs:
 
       - name: Test Reminder Logic
         working-directory: ./scripts
-        run: node --test reminder-logic.test.js ../tests/habit-rules.test.js
+        run: node --test reminder-logic.test.js reminder-run.test.js ../tests/habit-rules.test.js
 
       - name: Run Reminder Script
         working-directory: ./scripts

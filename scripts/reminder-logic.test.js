@@ -345,7 +345,7 @@ test('settings: the cheap check before reading habits lets through everyone who 
 });
 
 test('settings: the job sends through the tested rules, to every device, and never logs a token', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, 'send-reminders.js'), 'utf8');
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'reminder-run.js'), 'utf8');
   assert.match(src, /couldBeDue\(/);
   assert.match(src, /tokensOf\(/);
   assert.match(src, /afterSend\(/);
